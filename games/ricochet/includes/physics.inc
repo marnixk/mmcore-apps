@@ -1,0 +1,274 @@
+' physics.inc - sub-pixel balls (FP=256), bounces, prism split, volley timing.
+
+const FP = 256
+const BALL_MAX = 28
+const FLIP_PCT = 3
+const VOLLEY_MS = 14000
+const SPEEDUP = 106
+const STUCK_MS = 900
+const STUCK_MIN = 32
+
+dim bal.on(BALL_MAX - 1)
+dim bal.x(BALL_MAX - 1), bal.y(BALL_MAX - 1)
+dim bal.vx(BALL_MAX - 1), bal.vy(BALL_MAX - 1)
+dim bal.last(BALL_MAX - 1), bal.stuck(BALL_MAX - 1)
+dim bal.n = 0
+
+dim integer phy_c, phy_r, phy_x, phy_y, phy_nx, phy_ny
+dim integer phy_ax, phy_ay, phy_bx, phy_by
+dim integer phy_i, phy_j, phy_spd
+
+function phy.sin256(ang)
+  ' ang 0..180 -> sin*256 (0 up, 180 down)
+  local a = ang
+  if a < 0 then a = 0
+  if a > 180 then a = 180
+  phy.sin256 = (sin(a * 3.14159265 / 180) * 256)
+end function
+
+function phy.cos256(ang)
+  phy.cos256 = (cos(ang * 3.14159265 / 180) * 256)
+end function
+
+sub phy.clear()
+  local i
+  for i = 0 to BALL_MAX - 1
+    bal.on(i) = FALSE
+  next i
+  bal.n = 0
+end sub
+
+function phy.slot()
+  local i
+  for i = 0 to BALL_MAX - 1
+    if not bal.on(i) then
+      phy.slot = i
+      exit function
+    end if
+  next i
+  phy.slot = -1
+end function
+
+sub phy.spawn(i, ang, spd)
+  bal.on(i) = TRUE
+  bal.x(i) = lay.lx * FP
+  bal.y(i) = lay.ly * FP
+  bal.vx(i) = (phy.sin256(ang) * spd) \ 256
+  bal.vy(i) = -(phy.cos256(ang) * spd) \ 256
+  if bal.vx(i) = 0 and bal.vy(i) = 0 then bal.vy(i) = -spd
+  bal.last(i) = timer
+  bal.stuck(i) = 0
+  bal.n = bal.n + 1
+end sub
+
+function phy.active()
+  local i, n = 0
+  for i = 0 to BALL_MAX - 1
+    if bal.on(i) then n = n + 1
+  next i
+  phy.active = n
+end function
+
+sub phy.kill(i)
+  if not bal.on(i) then exit sub
+  bal.on(i) = FALSE
+  bal.n = bal.n - 1
+  if bal.n < 0 then bal.n = 0
+end sub
+
+function phy.cellX(px)
+  phy.cellX = (px \ FP - lay.wx) \ lay.cell
+end function
+
+function phy.cellY(py)
+  phy.cellY = (py \ FP - lay.wy) \ lay.cell
+end function
+
+function phy.wallHit(px, py)
+  local sx, sy
+  sx = px \ FP
+  sy = py \ FP
+  if sx <= lay.wx or sx >= lay.wx + lay.cols * lay.cell then phy.wallHit = TRUE : exit function
+  if sy <= lay.wy then phy.wallHit = TRUE : exit function
+  phy.wallHit = FALSE
+end function
+
+sub phy.reflectVX(i)
+  bal.vx(i) = -bal.vx(i)
+end sub
+
+sub phy.reflectVY(i)
+  bal.vy(i) = -bal.vy(i)
+end sub
+
+sub phy.maybeFlip(i)
+  if int(rnd * 100) < FLIP_PCT then
+    bal.vx(i) = -bal.vx(i)
+    bal.vy(i) = -bal.vy(i)
+  end if
+end sub
+
+sub phy.nudge(i)
+  bal.vx(i) = 64 + int(rnd * 128) - 64
+  bal.vy(i) = -128 - int(rnd * 64)
+end sub
+
+sub phy.wedgeBounce(i, d)
+  select case d
+    case W_NE
+      if bal.vx(i) > 0 and bal.vy(i) < 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
+    case W_NW
+      if bal.vx(i) < 0 and bal.vy(i) < 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
+    case W_SE
+      if bal.vx(i) > 0 and bal.vy(i) > 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
+    case W_SW
+      if bal.vx(i) < 0 and bal.vy(i) > 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
+  end select
+  phy.maybeFlip(i)
+end sub
+
+sub phy.splitPrism(i)
+  local j, spd, ax, ay
+  if gm.prismUsed then exit sub
+  gm.prismUsed = TRUE
+  j = phy.slot()
+  if j < 0 then exit sub
+  spd = abs(bal.vx(i)) + abs(bal.vy(i))
+  if spd < 200 then spd = gm.spdBase
+  ax = (bal.vx(i) * 7) \ 10
+  ay = (bal.vy(i) * 7) \ 10
+  bal.vx(i) = -ay
+  bal.vy(i) = ax
+  bal.on(j) = TRUE
+  bal.x(j) = bal.x(i)
+  bal.y(j) = bal.y(i)
+  bal.vx(j) = ay
+  bal.vy(j) = -ax
+  bal.last(j) = timer
+  bal.stuck(j) = 0
+  bal.n = bal.n + 1
+end sub
+
+sub phy.cellCollide(i)
+  phy_c = phy.cellX(bal.x(i))
+  phy_r = phy.cellY(bal.y(i))
+  if not bd.inWell(phy_c, phy_r) then exit sub
+  if bd.typ(phy_c, phy_r) = T_BLOCK then
+    phy_ax = lay.wx + phy_c * lay.cell
+    phy_ay = lay.wy + phy_r * lay.cell
+    phy_bx = bal.x(i) \ FP
+    phy_by = bal.y(i) \ FP
+  phy_nx = abs(phy_bx - phy_ax)
+  phy_ny = abs(phy_by - phy_ay)
+    if phy_nx < phy_ny then
+      phy.reflectVX(i)
+    else
+      phy.reflectVY(i)
+    end if
+    phy.maybeFlip(i)
+    bd.hitBlock(phy_c, phy_r)
+    gm.hits = gm.hits + 1
+    gm.score = gm.score + 1
+    exit sub
+  end if
+  if bd.typ(phy_c, phy_r) = T_WEDGE then
+    phy.wedgeBounce(i, bd.dir(phy_c, phy_r))
+    exit sub
+  end if
+  if bd.typ(phy_c, phy_r) = T_PRISM then
+    phy.splitPrism(i)
+    bd.typ(phy_c, phy_r) = T_EMPTY
+    bd.dirty = TRUE
+    exit sub
+  end if
+  if bd.typ(phy_c, phy_r) = T_PLUS then
+    if gm.reserve < 99 then gm.reserve = gm.reserve + 1
+    bd.typ(phy_c, phy_r) = T_EMPTY
+    bd.dirty = TRUE
+    phy.reflectVY(i)
+  end if
+end sub
+
+sub phy.stepOne(i, dt)
+  local nx, ny, sp
+  if not bal.on(i) then exit sub
+  nx = bal.x(i) + (bal.vx(i) * dt) \ 1000
+  ny = bal.y(i) + (bal.vy(i) * dt) \ 1000
+  if phy.wallHit(nx, bal.y(i)) then
+    phy.reflectVX(i)
+    nx = bal.x(i) + (bal.vx(i) * dt) \ 1000
+  end if
+  if ny < lay.wy * FP then
+    phy.reflectVY(i)
+    ny = bal.y(i) + (bal.vy(i) * dt) \ 1000
+  end if
+  bal.x(i) = nx
+  bal.y(i) = ny
+  phy.cellCollide(i)
+  if phy.cellY(bal.y(i)) >= lay.kill_row then
+    phy.kill(i)
+    exit sub
+  end if
+  if bal.y(i) \ FP > lay.floor_y + 40 then
+    phy.kill(i)
+    exit sub
+  end if
+  sp = abs(bal.vx(i)) + abs(bal.vy(i))
+  if sp < STUCK_MIN then
+    bal.stuck(i) = bal.stuck(i) + dt
+    if bal.stuck(i) > STUCK_MS then phy.nudge(i)
+  else
+    bal.stuck(i) = 0
+  end if
+end sub
+
+sub phy.step(dt)
+  local i
+  if gm.volleyT > 0 and timer - gm.volleyT > VOLLEY_MS then
+    for i = 0 to BALL_MAX - 1
+      if bal.on(i) then
+        bal.vx(i) = (bal.vx(i) * SPEEDUP) \ 100
+        bal.vy(i) = (bal.vy(i) * SPEEDUP) \ 100
+      end if
+    next i
+    gm.volleyT = timer
+  end if
+  for i = 0 to BALL_MAX - 1
+    if bal.on(i) then phy.stepOne(i, dt)
+  next i
+end sub
+
+sub phy.drawBall(i)
+  local px, py
+  if not bal.on(i) then exit sub
+  px = bal.x(i) \ FP
+  py = bal.y(i) \ FP
+  ui.ball(px, py, (timer \ 80 + i) mod 3)
+  scr.markA(px - BALL_SZ, py - BALL_SZ, BALL_SZ * 2 + 2, BALL_SZ * 2 + 2)
+end sub
+
+sub phy.drawAll()
+  local i
+  for i = 0 to BALL_MAX - 1
+    if bal.on(i) then phy.drawBall(i)
+  next i
+end sub
+
+sub phy.fireSwarm()
+  local i, n, ang, spd, spread
+  phy.clear()
+  gm.prismUsed = FALSE
+  n = gm.reserve
+  if n < 1 then n = 1
+  gm.reserve = 0
+  spd = gm.spdBase
+  spread = 8
+  ang = gm.aimAng
+  for i = 0 to n - 1
+    phy_j = phy.slot()
+    if phy_j < 0 then exit for
+    phy.spawn(phy_j, ang + (i - (n - 1) \ 2) * spread, spd)
+  next i
+  gm.volleyT = timer
+  gm.phase = PH_VOLLEY
+end sub

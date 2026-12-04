@@ -1,0 +1,8 @@
+RICOCHET
+========
+Aim from the launcher and fire a swarm of balls into a 7-wide well.
+Wear down HP blocks (score = hits), bounce off wedges, split once per
+volley on a prism, and grab extra balls. After each volley the wall drops.
+Three difficulties; high scores saved to C:/.ricochet. Silent (JUKE-friendly).
+
+Controls: arrows aim, SPACE fire, P or Esc pause, Q quit from pause.

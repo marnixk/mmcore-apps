@@ -1,0 +1,7 @@
+name=ricochet
+title=Ricochet
+author=Marnix Kok
+category=GAMES
+version=1.0.0
+summary=Aim and ricochet ball swarms through a neon block well
+minver=0.313.0
