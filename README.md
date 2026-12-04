@@ -39,7 +39,7 @@ wall-clock). Pushes to `master`/`main` that touch `games/`, `community/`,
 (`.github/workflows/package-dist.yml`): game sources are repacked when
 `games/` or the packager change; the hub index is always rebuilt from
 whatever `.app` files are in `dist/` plus `community/`. The workflow commits
-`dist/` with `[skip ci]` when bytes change so its own push does not retrigger.
+`dist/` with `[skip actions]` when bytes change so its own push does not retrigger.
 Pull requests (including `community/`) run **Hub index** validation only
 (tests plus `--dry-run`).
 
