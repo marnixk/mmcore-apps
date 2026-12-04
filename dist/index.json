@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-11-17T21:10:58Z",
+  "generated": "2026-12-04T11:19:03Z",
   "categories": [
     "GAMES",
     "DEMOS",
@@ -104,6 +104,29 @@
         "info/jetpack/shot3.png"
       ],
       "about": "info/jetpack/about.txt"
+    },
+    {
+      "id": "ricochet",
+      "file": "ricochet.app",
+      "title": "Ricochet",
+      "author": "Marnix Kok",
+      "category": "GAMES",
+      "version": "1.0.0",
+      "summary": "Aim a swarm and ricochet it through the observatory well",
+      "minver": "0.313.0",
+      "size": 723990,
+      "sha256": "04451780111c7c393a6badc99793c873463c9543c3124ed2e1ab97f82ed727f7",
+      "updated": "2026-12-04T11:19:03Z",
+      "icon": "info/ricochet/icon.png",
+      "thumb": "info/ricochet/thumb.png",
+      "hero": "info/ricochet/hero.png",
+      "shots": [
+        "info/ricochet/shot1.png",
+        "info/ricochet/shot2.png",
+        "info/ricochet/shot3.png",
+        "info/ricochet/shot4.png"
+      ],
+      "about": "info/ricochet/about.txt"
     },
     {
       "id": "salsaslide",
