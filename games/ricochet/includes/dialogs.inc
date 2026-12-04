@@ -89,12 +89,11 @@ sub dlg.gameOver()
   rx = x + w - 36
   txtR str$(gm.score), rx, y + 42, F_WHITE
   txtR str$(gm.level), rx, y + 57, F_WHITE
-  txtR str$(gm.hits), rx, y + 72, F_CREAM
+  txtR str$(gm.ballsRef), rx, y + 72, F_CREAM
   bx = x + (w - NB_W) \ 2
   by = y + 138
   if rk >= 0 then
     txtC "NEW HIGH SCORE! RANK " + str$(rk + 1), cx, y + 102, F_ORANGE
-    txtC "ENTER YOUR NAME", cx, y + 120, F_GREY
     dlg.slots(bx, by, "", TRUE)
   else
     txtC "NO HIGH SCORE THIS TIME", cx, y + 110, F_GREY
@@ -141,15 +140,18 @@ sub dlg.gameOver()
 end sub
 
 sub dlg.scores(hlLv, hlRank)
-  local x, y, w, hy, ry, i, l, st, rs, colx(2)
+  local x, y, w, hy, ry, i, l, st, rs, colx(2), pw, gap, x0
   scr.useScores()
   page copy PG_P7 to PG_BACK
   page write PG_BACK
-  colx(0) = lay.sx
-  colx(1) = lay.sx + 128
-  colx(2) = lay.sx + 256
+  pw = 204
+  if lay.aw < 640 then pw = (lay.aw - 24) \ 3
+  gap = 6
+  x0 = (lay.aw - (3 * pw + 2 * gap)) \ 2
+  colx(0) = x0
+  colx(1) = x0 + pw + gap
+  colx(2) = x0 + 2 * (pw + gap)
   for l = 0 to 2
-    txtC df.name$(l), colx(l) + 60, lay.sy + 4, df.style(l)
     hy = lay.sy + 12
     for i = 0 to 9
       ry = hy + 18 + i * lay.sstep

@@ -90,7 +90,7 @@ sub scr.useDim()
   t = 8 * scr.sc
   page write PG_P7
   cls rgb(0, 0, 0)
-  blit 152 * scr.sc, 16 * scr.sc, 0, 0, t, t, PG_SHEET
+  blit SH_DITHER_X * scr.sc, SH_DITHER_Y * scr.sc, 0, 0, t, t, PG_SHEET
   w = t
   do while w < scr.W
     n = min(w, scr.W - w)

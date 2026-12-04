@@ -16,69 +16,72 @@ sub lay.set(i)
       lay.mode = 19 : lay.W = 1366 : lay.H = 768 : lay.sc = 2 : lay.res$ = "1366x768"
       lay.aw = 683 : lay.ah = 384
       lay.fx = 262 : lay.fy = 33 : lay.wx = 271 : lay.wy = 42
-      lay.floor_y = 342
-      lay.lx = 341 : lay.ly = 356
-      lay.mx = 423 : lay.my = 48 : lay.mw = 236 : lay.mh = 146
-      lay.px = 423 : lay.py = 204 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 151 : lay.sy = 80 : lay.sw = 380 : lay.sh = 276 : lay.sstep = 20
+      lay.floor_y = 341
+      lay.lx = 341 : lay.ly = 341
+      lay.mx = 432 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
+      lay.px = 432 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
+      lay.sx = 31 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
     case 1
       lay.mode = 20 : lay.W = 683 : lay.H = 384 : lay.sc = 1 : lay.res$ = "683x384"
       lay.aw = 683 : lay.ah = 384
       lay.fx = 262 : lay.fy = 33 : lay.wx = 271 : lay.wy = 42
-      lay.floor_y = 342
-      lay.lx = 341 : lay.ly = 356
-      lay.mx = 423 : lay.my = 48 : lay.mw = 236 : lay.mh = 146
-      lay.px = 423 : lay.py = 204 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 151 : lay.sy = 80 : lay.sw = 380 : lay.sh = 276 : lay.sstep = 20
+      lay.floor_y = 341
+      lay.lx = 341 : lay.ly = 341
+      lay.mx = 432 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
+      lay.px = 432 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
+      lay.sx = 31 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
     case 2
       lay.mode = 16 : lay.W = 1920 : lay.H = 1080 : lay.sc = 3 : lay.res$ = "1920x1080"
       lay.aw = 640 : lay.ah = 360
       lay.fx = 241 : lay.fy = 21 : lay.wx = 250 : lay.wy = 30
-      lay.floor_y = 330
-      lay.lx = 320 : lay.ly = 344
-      lay.mx = 380 : lay.my = 48 : lay.mw = 236 : lay.mh = 146
-      lay.px = 380 : lay.py = 204 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 130 : lay.sy = 80 : lay.sw = 380 : lay.sh = 252 : lay.sstep = 20
+      lay.floor_y = 329
+      lay.lx = 320 : lay.ly = 329
+      lay.mx = 372 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
+      lay.px = 372 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
+      lay.sx = 10 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
     case 3
       lay.mode = 11 : lay.W = 1280 : lay.H = 720 : lay.sc = 2 : lay.res$ = "1280x720"
       lay.aw = 640 : lay.ah = 360
       lay.fx = 241 : lay.fy = 21 : lay.wx = 250 : lay.wy = 30
-      lay.floor_y = 330
-      lay.lx = 320 : lay.ly = 344
-      lay.mx = 380 : lay.my = 48 : lay.mw = 236 : lay.mh = 146
-      lay.px = 380 : lay.py = 204 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 130 : lay.sy = 80 : lay.sw = 380 : lay.sh = 252 : lay.sstep = 20
+      lay.floor_y = 329
+      lay.lx = 320 : lay.ly = 329
+      lay.mx = 372 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
+      lay.px = 372 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
+      lay.sx = 10 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
     case 4
       lay.mode = 1 : lay.W = 800 : lay.H = 600 : lay.sc = 1 : lay.res$ = "800x600"
       lay.aw = 800 : lay.ah = 600
       lay.fx = 321 : lay.fy = 141 : lay.wx = 330 : lay.wy = 150
-      lay.floor_y = 450
-      lay.lx = 400 : lay.ly = 464
-      lay.mx = 540 : lay.my = 149 : lay.mw = 236 : lay.mh = 146
-      lay.px = 540 : lay.py = 305 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 210 : lay.sy = 80 : lay.sw = 380 : lay.sh = 492 : lay.sstep = 20
+      lay.floor_y = 449
+      lay.lx = 400 : lay.ly = 449
+      lay.mx = 491 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
+      lay.px = 491 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
+      lay.sx = 90 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
   end select
 end sub
 
 const T_EMPTY = 0, T_BLOCK = 1, T_WEDGE = 2, T_PRISM = 3, T_PLUS = 4
 const W_NE = 0, W_NW = 1, W_SE = 2, W_SW = 3
-const DIG_W = 4, DIG_H = 7
+const DIG_W = 5, DIG_H = 8
+const SH_LAUNCH_X = 300, SH_LAUNCH_Y = 0
+const PILL_W = 66, PILL_H = 16
 const BALL_SZ = 8
 const SH_BLK_X = 0, SH_BLK_Y = 0
 const SH_WEDGE_X = 140, SH_WEDGE_Y = 0
-const SH_PRISM_X = 200, SH_PRISM_Y = 0
-const SH_PLUS_X = 220, SH_PLUS_Y = 0
-const SH_BALL_X = 240, SH_BALL_Y = 0
-const SH_SPARK_X = 264, SH_SPARK_Y = 0
-const SH_DIG_X = 288, SH_DIG_Y = 0
-const SH_PILL_X = 272, SH_PILL_Y = 24
-const SH_NB_X = 272, SH_NB_Y = 72
+const SH_PRISM_X = 220, SH_PRISM_Y = 0
+const SH_PLUS_X = 240, SH_PLUS_Y = 0
+const SH_BALL_X = 260, SH_BALL_Y = 0
+const SH_SPARK_X = 340, SH_SPARK_Y = 0
+const SH_DIG_X = 0, SH_DIG_Y = 24
+const SH_DITHER_X = 80, SH_DITHER_Y = 24
+const SH_PILL_X = 0, SH_PILL_Y = 40
+const SH_NB_X = 160, SH_NB_Y = 40
 const NB_W = 112, NB_H = 22
-const FS_Y = 96, FS_N = 30
+const FS_Y = 110, FS_N = 30
 const SMALL$ = " !#%'()*+,-./0123456789:<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ_[]{}"
 const F_WHITE = 0, F_CYAN = 1, F_BLUE = 2, F_ORANGE = 3, F_RED = 4, F_GOLD = 5
 const F_GREY = 6, F_DIM = 7, F_HOT = 8, F_GREEN = 9, F_CREAM = 5
-const PAUSE_W = 280, PAUSE_H = 168, OVER_W = 300, OVER_H = 196, LEVEL_W = 280, LEVEL_H = 168
+const PAUSE_W = 300, PAUSE_H = 196, OVER_W = 290, OVER_H = 200, LEVEL_W = 280, LEVEL_H = 168
 const C_K = rgb(4, 6, 13)
 const C_N0 = rgb(7, 10, 22)
 const C_N1 = rgb(11, 18, 38)

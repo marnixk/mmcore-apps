@@ -27,45 +27,51 @@ LAYOUTS = [
 COLS, ROWS, TH = 7, 15, 9
 SH_BLK_X, SH_BLK_Y = 0, 0
 SH_WEDGE_X, SH_WEDGE_Y = 140, 0
-SH_PRISM_X, SH_PRISM_Y = 200, 0
-SH_PLUS_X, SH_PLUS_Y = 220, 0
-SH_BALL_X, SH_BALL_Y = 240, 0
-SH_SPARK_X, SH_SPARK_Y = 264, 0
-SH_DIG_X, SH_DIG_Y = 288, 0
-SH_DITHER_X, SH_DITHER_Y = 152, 16
-SH_PILL_X, SH_PILL_Y = 272, 24
-SH_NB_X, SH_NB_Y = 272, 72
-FS_Y = 96
+SH_PRISM_X, SH_PRISM_Y = 220, 0
+SH_PLUS_X, SH_PLUS_Y = 240, 0
+SH_BALL_X, SH_BALL_Y = 260, 0
+SH_LAUNCH_X, SH_LAUNCH_Y = 300, 0
+SH_SPARK_X, SH_SPARK_Y = 340, 0
+SH_DIG_X, SH_DIG_Y = 0, 24
+SH_DITHER_X, SH_DITHER_Y = 80, 24
+SH_PILL_X, SH_PILL_Y = 0, 40
+SH_NB_X, SH_NB_Y = 160, 40
+FS_Y = 110
 NB_W, NB_H = 112, 22
 BALL_SZ = 8
-DIG_W, DIG_H = 4, 7
+DIG_W, DIG_H = 5, 8
+PILL_W, PILL_H = 66, 16
 
 
 def layout_geom(aw, ah):
     fw = COLS * CELL + 2 * TH
     fh = ROWS * CELL + 2 * TH
-    fx = (aw - fw) // 2
-    fy = max(6, (ah - fh) // 2)
-    wx, wy = fx + TH, fy + TH
-    floor_y = wy + ROWS * CELL
-    lx = wx + (COLS * CELL) // 2
-    ly = floor_y + 14
-    mw, mh = 236, 146
-    if aw >= 620 and aw / max(1, ah) >= 1.5:
-        mx = aw - mw - 24
-        my = max(48, fy + 8)
+    if aw == 640 and ah == 360:
+        fx, fy = 241, 21
+        mx, my, mw, mh = 372, 104, 236, 146
+        px, py, pw, ph = 372, 258, 236, 40
     else:
-        mx = (aw - mw) // 2
-        my = min(ah - mh - 56, fy + fh + 8)
-    px, py = mx, my + mh + 10
-    pw, ph = mw, 40
-    sx = (aw - 380) // 2 if aw >= 400 else 14
-    sy = 80 if ah >= 300 else 60
-    sstep = 20 if ah >= 360 else 17
+        fx = (aw - fw) // 2
+        fy = max(8, (ah - fh) // 2)
+        mw, mh, pw, ph = 236, 146, 236, 40
+        mx = min(aw - mw - 12, fx + fw + 12)
+        if mx < 8:
+            mx = (aw - mw) // 2
+        my = 104 if ah >= 340 else 80
+        px, py = mx, my + mh + 8
+        if py + ph > ah - 4:
+            py = ah - ph - 8
+    wx, wy = fx + TH, fy + TH
+    floor_y = wy + ROWS * CELL - 1
+    lx = wx + (COLS * CELL) // 2
+    ly = floor_y
+    sx = max(8, (aw - 620) // 2)
+    sy = 36
+    sstep = 18 if ah >= 340 else 16
     return dict(
         fx=fx, fy=fy, wx=wx, wy=wy, floor_y=floor_y, lx=lx, ly=ly,
         mx=mx, my=my, mw=mw, mh=mh, px=px, py=py, pw=pw, ph=ph,
-        sx=sx, sy=sy, sw=380, sh=ah - sy - 28, sstep=sstep,
+        sx=sx, sy=sy, sw=min(620, aw - 16), sh=min(280, ah - sy - 24), sstep=sstep,
     )
 
 
@@ -88,53 +94,55 @@ def apply_mockup_layout(aw, ah, geom):
     rm.LAUNCH_X = geom['wx'] + 47
 
 
+FONT_COLS = {
+    0: (P['w3'], P['ink']),
+    1: (P['t3'], P['ink']),
+    2: (P['t2'], P['ink']),
+    3: (P['c3'], P['ink']),
+    4: (P['r5'], P['ink']),
+    5: (P['g4'], P['ink']),
+    6: (P['w1'], P['ink']),
+    7: (P['w0'], P['ink']),
+    8: (P['c4'], P['ink']),
+    9: (P['e3'], P['ink']),
+}
+
+
 def build_sheet():
-    cv = Canvas(384, 128, (*P['k0'], 255))
+    cv = Canvas(420, 320, (0, 0, 0, 255))
     balls = 38
     hps = [4, 14, 24, 33, 48, 71, 128]
-    for ti, hp in enumerate(hps):
-        block(cv, SH_BLK_X + ti * CELL, SH_BLK_Y, hp, balls)
+    for ti, hp in enumerate(hps[:6]):
+        block(cv, SH_BLK_X + ti * CELL, SH_BLK_Y, hp, balls, label=False)
     for i, o in enumerate(['TL', 'TR', 'BL', 'BR']):
         wedge(cv, SH_WEDGE_X + i * CELL, SH_WEDGE_Y, o)
     prism(cv, SH_PRISM_X, SH_PRISM_Y)
     pickup(cv, SH_PLUS_X, SH_PLUS_Y)
     for f in range(3):
         ball(cv, SH_BALL_X + f * BALL_SZ + 4, SH_BALL_Y + 4)
-    spark(cv, SH_SPARK_X + 4, SH_SPARK_Y + 4)
-    spark(cv, SH_SPARK_X + 20, SH_SPARK_Y + 4, big=True)
+    launcher(cv, SH_LAUNCH_X + 16, SH_LAUNCH_Y + 18)
+    spark(cv, SH_SPARK_X + 6, SH_SPARK_Y + 8)
+    spark(cv, SH_SPARK_X + 18, SH_SPARK_Y + 8, big=True, col='t3')
     for d in range(10):
-        rows = DIG[str(d)]
-        for pass_ in (0, 1):
-            for rowi, row in enumerate(rows):
-                for coli, ch in enumerate(row):
-                    if ch == '.':
-                        continue
-                    xx = SH_DIG_X + d * DIG_W + coli
-                    yy = SH_DIG_Y + rowi + (1 if pass_ == 0 else 0)
-                    col = P['ink'] if pass_ == 0 else P['w4']
-                    if pass_ == 0 and coli == len(row) - 1:
-                        continue
-                    if pass_ == 1 or coli < len(row) - 1:
-                        cv.px(xx + (1 if pass_ == 0 else 0), yy + (1 if pass_ == 0 else 0), col)
+        digits(cv, SH_DIG_X + d * DIG_W, SH_DIG_Y, str(d), P['w4'], P['ink'])
     for yy in range(8):
         for xx in range(8):
-            if (xx + yy) % 2 == 0:
-                cv.px(SH_DITHER_X + xx, SH_DITHER_Y + yy, P['n1'])
-            else:
-                cv.px(SH_DITHER_X + xx, SH_DITHER_Y + yy, P['n2'])
-    for pi, (nm, sel) in enumerate([('E', 0), ('M', 1), ('H', 2), ('E', 1), ('M', 0), ('H', 1)]):
-        x = SH_PILL_X + (pi % 2) * 62
-        y = SH_PILL_Y + (pi // 2) * 16
-        cv.rect(x, y, x + 59, y + 14, P['ink'])
-        cv.rect(x + 1, y + 1, x + 58, y + 13, P['v2'] if sel else P['k0'])
-        text(cv, x + 22, y + 4, nm, P['g4'] if sel else P['w0'])
+            cv.px(SH_DITHER_X + xx, SH_DITHER_Y + yy, (0, 0, 0, 255) if (xx + yy) % 2 == 0 else (*P['n0'], 255))
+    names = [('EASY', 'e3'), ('MEDIUM', 'g4'), ('HARD', 'r5')]
+    for i, (nm, col) in enumerate(names):
+        rm.pill(cv, SH_PILL_X + 70, SH_PILL_Y + i * 18, PILL_W, PILL_H, nm, False, col)
+        rm.pill(cv, SH_PILL_X, SH_PILL_Y + i * 18, PILL_W, PILL_H, nm, True, col)
     cv.rect(SH_NB_X, SH_NB_Y, SH_NB_X + NB_W - 1, SH_NB_Y + NB_H - 1, P['ink'])
     cv.rect(SH_NB_X + 1, SH_NB_Y + 1, SH_NB_X + NB_W - 2, SH_NB_Y + NB_H - 2, P['k1'])
     small = " !#%'()*+,-./0123456789:<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ_[]{}"
-    for i, ch in enumerate(small):
-        if ch == ' ':
-            continue
-        text(cv, (i % 30) * 9, FS_Y + (i // 30) * 18, ch, P['w3'], shadow=P['ink'])
+    for st, (fg, sh) in FONT_COLS.items():
+        y0 = FS_Y + 18 * st
+        for i, ch in enumerate(small):
+            if ch == ' ':
+                continue
+            col = i % 30
+            row = i // 30
+            text(cv, col * 9, y0 + row * 9, ch, fg, shadow=sh)
     return cv
 
 
@@ -175,10 +183,10 @@ def clear_panel(aw, ah):
 
 def over_panel(aw, ah):
     cv = Canvas(aw, ah, (*P['k0'], 0))
-    dw, dh = 300, 196
+    dw, dh = 290, 200
     dx, dy = (aw - dw) // 2, (ah - dh) // 2
     panel(cv, dx, dy, dw, dh)
-    ribbon(cv, dx + 70, dy + 12, 160, 'GAME OVER')
+    ribbon(cv, dx + (dw - 170) // 2, dy + 12, 170, 'GAME OVER')
     for i, lb in enumerate(['SCORE', 'LEVEL', 'BALLS']):
         text(cv, dx + 36, dy + 42 + i * 16, lb, P['g3'], shadow=P['ink'])
     divider(cv, dx + 24, dx + dw - 25, dy + 118)
@@ -221,6 +229,8 @@ def save_layouts():
         "const T_EMPTY = 0, T_BLOCK = 1, T_WEDGE = 2, T_PRISM = 3, T_PLUS = 4",
         "const W_NE = 0, W_NW = 1, W_SE = 2, W_SW = 3",
         f"const DIG_W = {DIG_W}, DIG_H = {DIG_H}",
+        f"const SH_LAUNCH_X = {SH_LAUNCH_X}, SH_LAUNCH_Y = {SH_LAUNCH_Y}",
+        "const PILL_W = 66, PILL_H = 16",
         f"const BALL_SZ = {BALL_SZ}",
         f"const SH_BLK_X = {SH_BLK_X}, SH_BLK_Y = {SH_BLK_Y}",
         f"const SH_WEDGE_X = {SH_WEDGE_X}, SH_WEDGE_Y = {SH_WEDGE_Y}",
@@ -229,6 +239,7 @@ def save_layouts():
         f"const SH_BALL_X = {SH_BALL_X}, SH_BALL_Y = {SH_BALL_Y}",
         f"const SH_SPARK_X = {SH_SPARK_X}, SH_SPARK_Y = {SH_SPARK_Y}",
         f"const SH_DIG_X = {SH_DIG_X}, SH_DIG_Y = {SH_DIG_Y}",
+        f"const SH_DITHER_X = {SH_DITHER_X}, SH_DITHER_Y = {SH_DITHER_Y}",
         f"const SH_PILL_X = {SH_PILL_X}, SH_PILL_Y = {SH_PILL_Y}",
         f"const SH_NB_X = {SH_NB_X}, SH_NB_Y = {SH_NB_Y}",
         f"const NB_W = {NB_W}, NB_H = {NB_H}",
@@ -236,7 +247,7 @@ def save_layouts():
         'const SMALL$ = " !#%\'()*+,-./0123456789:<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ_[]{}"',
         "const F_WHITE = 0, F_CYAN = 1, F_BLUE = 2, F_ORANGE = 3, F_RED = 4, F_GOLD = 5",
         "const F_GREY = 6, F_DIM = 7, F_HOT = 8, F_GREEN = 9, F_CREAM = 5",
-        "const PAUSE_W = 280, PAUSE_H = 168, OVER_W = 300, OVER_H = 196, LEVEL_W = 280, LEVEL_H = 168",
+        "const PAUSE_W = 300, PAUSE_H = 196, OVER_W = 290, OVER_H = 200, LEVEL_W = 280, LEVEL_H = 168",
     ]
     palette = [
         ("C_K", "4, 6, 13"), ("C_N0", "7, 10, 22"), ("C_N1", "11, 18, 38"), ("C_N2", "19, 34, 66"),
@@ -268,26 +279,31 @@ def main():
         rm.title_scene().save(os.path.join(GFX, f'title_{res}.png'), scale=sc, rgb=True)
         rm.scene_play().save(os.path.join(GFX, f'game_{res}.png'), scale=sc, rgb=True)
         scores_backdrop(aw, ah, geom).save(os.path.join(GFX, f'scores_{res}.png'), scale=sc, rgb=True)
-        rm.pause_screen().save(os.path.join(GFX, f'pause_{res}.png'), scale=sc, rgb=True)
-        clear_panel(aw, ah).save(os.path.join(GFX, f'clear_{res}.png'), scale=sc, rgb=True)
-        over_panel(aw, ah).save(os.path.join(GFX, f'over_{res}.png'), scale=sc, rgb=True)
+        save_dialog(rm.pause_screen(), os.path.join(GFX, f'pause_{res}.png'), 300, 196, sc)
+        save_dialog(clear_panel(aw, ah), os.path.join(GFX, f'clear_{res}.png'), 280, 168, sc)
+        save_dialog(over_panel(aw, ah), os.path.join(GFX, f'over_{res}.png'), 290, 200, sc)
         print('gfx', res)
     save_layouts()
     make_hub_assets()
+
+
+def save_dialog(cv, path, dw, dh, sc):
+    m = 2
+    dx = (cv.w - dw) // 2
+    dy = (cv.h - dh) // 2
+    cv.crop(dx - m, dy - m, dw + 2 * m, dh + 2 * m).save(path, scale=sc, rgb=False)
 
 
 def make_hub_assets():
     info = os.path.join(GAME, 'INFO')
     os.makedirs(info, exist_ok=True)
     apply_mockup_layout(640, 360, layout_geom(640, 360))
-    hero = rm.title_scene()
+    hero = rm.title_scene(hero=True)
+    hero.save(os.path.join(info, 'HERO.PNG'), rgb=True)
     from PIL import Image
-    im = Image.open(os.path.join(GFX, 'game_1280x720.png')).convert('RGBA')
-    im = im.resize((640, 360), Image.NEAREST)
-    im.save(os.path.join(info, 'HERO.PNG'))
     icon = Image.open(os.path.join(GFX, 'sheet_1280x720.png')).crop((0, 0, 32, 32))
     icon.save(os.path.join(info, 'ICON.PNG'))
-    thumb = im.resize((160, 90), Image.NEAREST)
+    thumb = hero.img().resize((160, 90), Image.NEAREST)
     thumb.save(os.path.join(info, 'THUMB.PNG'))
     for i, name in enumerate(['title_1280x720', 'game_1280x720', 'pause_1280x720', 'scores_1280x720'], 1):
         src = os.path.join(GFX, name + '.png')

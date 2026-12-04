@@ -13,11 +13,18 @@ end sub
 sub ui.bar(x, y, w)
   af x, y, w, 17, C_N3
   af x, y, w, 1, C_N4
-  af x, y + 2, 17, C_C2
+  af x, y, 2, 17, C_C2
 end sub
 
 sub ui.pill(x, y, i, sel)
-  ui.spr(SH_PILL_X + 62 * sel, SH_PILL_Y + 16 * i, 60, 15, x, y)
+  local sx
+  sx = SH_PILL_X
+  if sel = 0 then sx = SH_PILL_X + 70
+  ui.spr(sx, SH_PILL_Y + i * 18, PILL_W, PILL_H, x, y)
+end sub
+
+sub ui.launcher(x, y)
+  ui.spr(SH_LAUNCH_X, SH_LAUNCH_Y, 36, 20, x - 16, y - 16)
 end sub
 
 dim ui.py
@@ -40,7 +47,7 @@ end sub
 sub ui.hpOn(col, row, hp)
   local x, y, cx, cy, t$, d0, d1
   if hp < 1 then exit sub
-  cx = lay.wx + col * lay.cell
+  cx = lay.wx + col * lay.cell + bd.dx(row)
   cy = lay.wy + row * lay.cell
   if hp < 10 then
     x = cx + (lay.cell - DIG_W) \ 2

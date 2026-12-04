@@ -246,7 +246,7 @@ TAGLINE = 'MMCORE EDITION'
 MX, MY, MW, MH = 372, 104, 236, 146
 PX, PY, PW_, PH_ = 372, 258, 236, 40
 
-def title_scene():
+def title_scene(hero=False):
     cv = Canvas(W, H)
     night(cv, horizon=300)
     moon(cv, 590, 44, r=11)
@@ -267,15 +267,16 @@ def title_scene():
     tr = pylon(cv, cx + 78, 318, 22, 16, 11, 64, 'vio')
     tfl = pylon(cv, 28, 340, 20, 14, 9, 40, 'vio')
     tfr = pylon(cv, 620, 344, 24, 30, 9, 120, 'mag')
-    beam(cv, [(0, 168), tfl, tl, t0, tr, (MX - 3, 150)])
-    # a few balls skipping over the shrine
-    # logo + ribbon
-    lg = logo()
-    cv.paste(lg, (W - lg.w) // 2, 2)
-    rw = text_w(TAGLINE) + 24
-    ribbon(cv, (W - rw) // 2, 77, rw, TAGLINE)
-    panel(cv, MX, MY, MW, MH)
-    panel(cv, PX, PY, PW_, PH_)
+    if hero:
+        beam(cv, [(0, 168), tfl, tl, t0, tr, tfr])
+    else:
+        beam(cv, [(0, 168), tfl, tl, t0, tr, (MX - 3, 150)])
+        lg = logo()
+        cv.paste(lg, (W - lg.w) // 2, 2)
+        rw = text_w(TAGLINE) + 24
+        ribbon(cv, (W - rw) // 2, 77, rw, TAGLINE)
+        panel(cv, MX, MY, MW, MH)
+        panel(cv, PX, PY, PW_, PH_)
     return cv
 
 def pill(cv, x, y, w, h, s, sel, col):

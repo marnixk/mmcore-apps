@@ -1,7 +1,7 @@
 ' well.inc - 7x15 grid, level fill, drawing on PG_WELL.
 
-dim bd.typ(6, 14), bd.hp(6, 14), bd.dir(6, 14)
-dim bd.dirty = TRUE, bd.lvl = 1
+dim bd.typ(6, 14), bd.hp(6, 14), bd.dir(6, 14), bd.dx(14)
+dim bd.dirty = TRUE, bd.lvl = 1, bd.drift = -1
 
 function bd.inWell(c, r)
   bd.inWell = (c >= 0 and c < lay.cols and r >= 0 and r < lay.rows)
@@ -15,6 +15,9 @@ sub bd.clear()
       bd.hp(c, r) = 0
       bd.dir(c, r) = 0
     next c
+  next r
+  for r = 0 to lay.rows - 1
+    bd.dx(r) = 0
   next r
   bd.dirty = TRUE
 end sub
@@ -62,25 +65,56 @@ function bd.rollHp(level, diff)
   bd.rollHp = h
 end function
 
+sub bd.putBlock(c, r, level, diff)
+  local h
+  if c < 0 or c >= lay.cols or r < 0 or r >= lay.kill_row then exit sub
+  h = bd.rollHp(level, diff) + (c * 2 + r) mod 4
+  if h > 28 then h = 28
+  bd.typ(c, r) = T_BLOCK
+  bd.hp(c, r) = h
+end sub
+
 sub bd.fillLevel(level, diff)
-  local c, r, roll, t
+  local c, r, pat, rows, roll
   bd.lvl = level
   bd.clear()
-  for r = 0 to min(lay.rows - 2, 4 + level \ 2)
+  for r = 0 to lay.rows - 1
+    bd.dx(r) = 0
+  next r
+  pat = (level - 1) mod 4
+  rows = min(lay.kill_row - 1, 4 + level \ 3)
+  bd.drift = -1
+  for r = 0 to rows - 1
     for c = 0 to lay.cols - 1
-      roll = int(rnd * 100)
-      if roll < 72 then
-        bd.typ(c, r) = T_BLOCK
-        bd.hp(c, r) = bd.rollHp(level, diff)
-      elseif roll < 78 then
-        bd.typ(c, r) = T_WEDGE
-        bd.dir(c, r) = int(rnd * 4)
-      elseif roll < 82 then
-        bd.typ(c, r) = T_PRISM
-      elseif roll < 86 then
-        bd.typ(c, r) = T_PLUS
+      if pat = 0 then
+        if r = 0 or c = 0 or c = lay.cols - 1 or (r = 2 and c <> 3) then bd.putBlock(c, r, level, diff)
+      elseif pat = 1 then
+        if (c + r) mod 2 = 0 then bd.putBlock(c, r, level, diff)
+      elseif pat = 2 then
+        if c mod 2 = 0 and r <> 1 then bd.putBlock(c, r, level, diff)
+      else
+        if int(rnd * 100) < 58 then bd.putBlock(c, r, level, diff)
       end if
     next c
+  next r
+  if rows > 2 then
+    bd.drift = 2
+    bd.dx(2) = 4
+  end if
+  for r = 0 to rows - 1
+    c = int(rnd * lay.cols)
+    roll = int(rnd * 100)
+    if roll < 18 then
+      bd.typ(c, r) = T_WEDGE
+      bd.dir(c, r) = int(rnd * 4)
+      bd.hp(c, r) = 0
+    elseif roll < 28 then
+      bd.typ(c, r) = T_PRISM
+      bd.hp(c, r) = 0
+    elseif roll < 36 then
+      bd.typ(c, r) = T_PLUS
+      bd.hp(c, r) = 0
+    end if
   next r
   bd.dirty = TRUE
 end sub
@@ -109,12 +143,14 @@ end sub
 sub bd.dropRows()
   local c, r
   for r = lay.rows - 1 to 1 step -1
+    bd.dx(r) = bd.dx(r - 1)
     for c = 0 to lay.cols - 1
       bd.typ(c, r) = bd.typ(c, r - 1)
       bd.hp(c, r) = bd.hp(c, r - 1)
       bd.dir(c, r) = bd.dir(c, r - 1)
     next c
   next r
+  bd.dx(0) = 0
   for c = 0 to lay.cols - 1
     bd.typ(c, 0) = T_EMPTY
     bd.hp(c, 0) = 0
@@ -134,7 +170,7 @@ end sub
 
 sub bd.drawCell(c, r)
   local x, y, t, ti
-  x = lay.wx + c * lay.cell
+  x = lay.wx + c * lay.cell + bd.dx(r)
   y = lay.wy + r * lay.cell
   t = bd.typ(c, r)
   if t = T_EMPTY then
@@ -169,7 +205,7 @@ end sub
 sub bd.blitWell()
   local w, h
   w = lay.cols * lay.cell + 2 * lay.th
-  h = lay.rows * lay.cell + lay.th + 24
+  h = lay.rows * lay.cell + 2 * lay.th
   page write PG_BACK
   blit lay.fx * scr.sc, lay.fy * scr.sc, lay.fx * scr.sc, lay.fy * scr.sc, w * scr.sc, h * scr.sc, PG_WELL
   scr.markA(lay.fx, lay.fy, w, h)

@@ -71,7 +71,7 @@ def digits_w(s): return len(s) * 5 - 1
 CELL = 20
 CLEAR = (0, 0, 0, 0)
 
-def block(cv, x, y, hp, balls, n=CELL):
+def block(cv, x, y, hp, balls, n=CELL, label=True):
     """jewel block in a CELLxCELL cell at x,y (1px gap each side)"""
     k, d, b, l, hi = TIERS[tier_of(hp, balls)]
     x0, y0, x1, y1 = x + 1, y + 1, x + n - 2, y + n - 2
@@ -85,9 +85,10 @@ def block(cv, x, y, hp, balls, n=CELL):
     cv.px(x0 + 1, y0 + 1, hi); cv.px(x0 + 2, y0 + 3, hi)  # corner glint
     # cut outline corners
     for (cx, cy) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)): cv.px(cx, cy, CLEAR if cv.a[cy, cx][3] == 0 else cv.get(cx, cy)) if False else None
-    s = str(hp)
-    tw = digits_w(s)
-    digits(cv, x + (n - tw) // 2, y + (n - 7) // 2, s, P['w4'], k)
+    if label:
+        s = str(hp)
+        tw = digits_w(s)
+        digits(cv, x + (n - tw) // 2, y + (n - 7) // 2, s, P['w4'], k)
 
 def block_corners(cv, x, y, bg, n=CELL):
     x0, y0, x1, y1 = x + 1, y + 1, x + n - 2, y + n - 2

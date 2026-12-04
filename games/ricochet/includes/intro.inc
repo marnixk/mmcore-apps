@@ -7,8 +7,8 @@ dim menu.row = MENU_START
 function intro.rowY(r)
   if r = MENU_START then intro.rowY = lay.my + 16
   if r = MENU_DIFF then intro.rowY = lay.my + 38
-  if r = MENU_SCORES then intro.rowY = lay.my + 80
-  if r = MENU_QUIT then intro.rowY = lay.my + 100
+  if r = MENU_SCORES then intro.rowY = lay.my + 100
+  if r = MENU_QUIT then intro.rowY = lay.my + 122
 end function
 
 sub intro.row(r)
@@ -22,11 +22,10 @@ sub intro.row(r)
   if r = MENU_QUIT then t$ = "QUIT"
   scr.copyA(x + 10, ty - 5, w - 20, 17, PG_TITLE)
   if r = menu.row then
-    ui.bar(x + 10, ty - 5, w - 20)
-    ui.cursorBall(x + 24, ty + 2)
-    txt t$, x + 42, ty, F_CYAN
+    ui.cursorBall(x + 22, ty + 3)
+    txt t$, x + 34, ty, F_GOLD
   else
-    txt t$, x + 42, ty, F_WHITE
+    txt t$, x + 34, ty, F_WHITE
   end if
   scr.markA(x + 10, ty - 5, w - 20, 17)
 end sub
@@ -35,24 +34,24 @@ sub intro.pills()
   local i
   scr.copyA(lay.mx + 10, lay.my + 52, lay.mw - 20, 18, PG_TITLE)
   for i = 0 to 2
-    ui.pill(lay.mx + 12 + i * 66, lay.my + 54, i, i = menu.diff)
+    ui.pill(lay.mx + 14 + i * 70, lay.my + 54, i, i = menu.diff)
   next i
   scr.markA(lay.mx + 10, lay.my + 52, lay.mw - 20, 18)
 end sub
 
 sub intro.hints()
-  scr.copyA(lay.mx + 10, lay.my + 72, lay.mw - 20, 12, PG_TITLE)
-  txtC df.hint1$(menu.diff), lay.mx + lay.mw \ 2, lay.my + 74, F_GREY
+  scr.copyA(lay.mx + 10, lay.my + 72, lay.mw - 20, 16, PG_TITLE)
+  txtC df.hint1$(menu.diff), lay.mx + lay.mw \ 2, lay.my + 77, F_GREY
   scr.markA(lay.mx + 10, lay.my + 72, lay.mw - 20, 14)
 end sub
 
 sub intro.prompt()
   local t$
   scr.copyA(lay.px, lay.py, lay.pw, lay.ph, PG_TITLE)
-  txtC "PRESS ENTER TO START", lay.px + lay.pw \ 2, lay.py + 8, F_GOLD
+  txtC "PRESS ENTER TO START", lay.px + lay.pw \ 2, lay.py + 10, F_GOLD
   if hs.score(menu.diff, 0) > 0 then
-    t$ = "BEST " + df.name$(menu.diff) + "  " + str$(hs.score(menu.diff, 0)) + "  L" + str$(hs.level(menu.diff, 0))
-    txtC t$, lay.px + lay.pw \ 2, lay.py + 24, F_CREAM
+    t$ = "BEST " + df.name$(menu.diff) + " " + str$(hs.score(menu.diff, 0)) + " " + hs.name$(menu.diff, 0)
+    txtC t$, lay.px + lay.pw \ 2, lay.py + 24, F_GREY
   else
     txtC "NO " + df.name$(menu.diff) + " SCORES YET", lay.px + lay.pw \ 2, lay.py + 24, F_GREY
   end if

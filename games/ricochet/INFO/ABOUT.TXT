@@ -1,8 +1,23 @@
 RICOCHET
 ========
-Aim from the launcher and fire a swarm of balls into a 7-wide well.
-Wear down HP blocks (score = hits), bounce off wedges, split once per
-volley on a prism, and grab extra balls. After each volley the wall drops.
-Three difficulties; high scores saved to C:/.ricochet. Silent (JUKE-friendly).
+Aim from the floor of a 7-wide observatory well and fire the swarm.
+Balls leave together along the dotted aim. The first ball to come back
+sets where the next volley starts.
 
-Controls: arrows aim, SPACE fire, P or Esc pause, Q quit from pause.
+Numbered blocks lose one HP per hit (that hit is the score). Their colour
+follows HP against the size of your swarm. A wedge throws the ball off at
+45 degrees. The first prism hit in a volley splits one extra ball onto a
+new angle, then the prism shatters. A ring pickup adds a ball to the next
+swarm.
+
+When the volley ends the wall drops one row and a new row appears on top.
+A numbered block that enters the bottom row ends the game. A wedge, prism
+or pickup that reaches that row pops and does not.
+
+Easy starts with more, slower balls and a softer wall. Medium is the
+baseline: HP grows with your swarm. Hard starts with fewer, faster balls
+and a hotter wall. Each difficulty keeps its own top 10 on C:/.ricochet.
+There is no sound.
+
+Left and right aim. Up and down fine-aim. Space or Enter fires.
+P or Esc pauses. Q on the pause screen returns to the title.

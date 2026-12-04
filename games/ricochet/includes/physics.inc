@@ -6,7 +6,7 @@ const FLIP_PCT = 3
 const VOLLEY_MS = 14000
 const SPEEDUP = 106
 const STUCK_MS = 900
-const STUCK_MIN = 32
+const STUCK_MIN = 8000
 
 dim bal.on(BALL_MAX - 1)
 dim bal.x(BALL_MAX - 1), bal.y(BALL_MAX - 1)
@@ -19,11 +19,7 @@ dim integer phy_ax, phy_ay, phy_bx, phy_by
 dim integer phy_i, phy_j, phy_spd
 
 function phy.sin256(ang)
-  ' ang 0..180 -> sin*256 (0 up, 180 down)
-  local a = ang
-  if a < 0 then a = 0
-  if a > 180 then a = 180
-  phy.sin256 = (sin(a * 3.14159265 / 180) * 256)
+  phy.sin256 = (sin(ang * 3.14159265 / 180) * 256)
 end function
 
 function phy.cos256(ang)
@@ -53,9 +49,9 @@ sub phy.spawn(i, ang, spd)
   bal.on(i) = TRUE
   bal.x(i) = lay.lx * FP
   bal.y(i) = lay.ly * FP
-  bal.vx(i) = (phy.sin256(ang) * spd) \ 256
-  bal.vy(i) = -(phy.cos256(ang) * spd) \ 256
-  if bal.vx(i) = 0 and bal.vy(i) = 0 then bal.vy(i) = -spd
+  bal.vx(i) = (phy.sin256(ang) * spd) \ 2
+  bal.vy(i) = -(phy.cos256(ang) * spd) \ 2
+  if bal.vx(i) = 0 and bal.vy(i) = 0 then bal.vy(i) = -spd * 128
   bal.last(i) = timer
   bal.stuck(i) = 0
   bal.n = bal.n + 1
@@ -101,30 +97,53 @@ sub phy.reflectVY(i)
   bal.vy(i) = -bal.vy(i)
 end sub
 
-sub phy.maybeFlip(i)
+dim spk.x(3), spk.y(3), spk.f(3), spk.t(3), spk.n
+
+function phy.maybeFlip(i)
+  phy.maybeFlip = FALSE
   if int(rnd * 100) < FLIP_PCT then
     bal.vx(i) = -bal.vx(i)
     bal.vy(i) = -bal.vy(i)
+    phy.maybeFlip = TRUE
   end if
+end function
+
+sub phy.spark(px, py, flip)
+  local i
+  i = spk.n mod 4
+  spk.x(i) = px
+  spk.y(i) = py
+  spk.f(i) = 0
+  if flip then spk.f(i) = 1
+  spk.t(i) = 10
+  spk.n = i + 1
 end sub
 
 sub phy.nudge(i)
-  bal.vx(i) = 64 + int(rnd * 128) - 64
-  bal.vy(i) = -128 - int(rnd * 64)
+  bal.vx(i) = (int(rnd * 160) - 80) * 200
+  bal.vy(i) = -(120 + int(rnd * 60)) * 200
 end sub
 
+' sheet order is TL, TR, BL, BR. The hypotenuse throws the ball away from the solid corner at 45 degrees.
 sub phy.wedgeBounce(i, d)
+  local sp
+  sp = (abs(bal.vx(i)) + abs(bal.vy(i))) \ 2
+  if sp < 80 then sp = gm.spdBase \ 2
   select case d
-    case W_NE
-      if bal.vx(i) > 0 and bal.vy(i) < 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
-    case W_NW
-      if bal.vx(i) < 0 and bal.vy(i) < 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
-    case W_SE
-      if bal.vx(i) > 0 and bal.vy(i) > 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
-    case W_SW
-      if bal.vx(i) < 0 and bal.vy(i) > 0 then bal.vx(i) = -bal.vx(i) : bal.vy(i) = -bal.vy(i)
+    case 0
+      bal.vx(i) = sp
+      bal.vy(i) = sp
+    case 1
+      bal.vx(i) = -sp
+      bal.vy(i) = sp
+    case 2
+      bal.vx(i) = sp
+      bal.vy(i) = -sp
+    case 3
+      bal.vx(i) = -sp
+      bal.vy(i) = -sp
   end select
-  phy.maybeFlip(i)
+  bal.stuck(i) = 0
 end sub
 
 sub phy.splitPrism(i)
@@ -150,8 +169,10 @@ sub phy.splitPrism(i)
 end sub
 
 sub phy.cellCollide(i)
-  phy_c = phy.cellX(bal.x(i))
   phy_r = phy.cellY(bal.y(i))
+  phy_c = bal.x(i) \ FP - lay.wx
+  if phy_r >= 0 and phy_r < lay.rows then phy_c = phy_c - bd.dx(phy_r)
+  phy_c = phy_c \ lay.cell
   if not bd.inWell(phy_c, phy_r) then exit sub
   if bd.typ(phy_c, phy_r) = T_BLOCK then
     phy_ax = lay.wx + phy_c * lay.cell
@@ -165,7 +186,7 @@ sub phy.cellCollide(i)
     else
       phy.reflectVY(i)
     end if
-    phy.maybeFlip(i)
+    phy.spark(phy_bx, phy_by, phy.maybeFlip(i))
     bd.hitBlock(phy_c, phy_r)
     gm.hits = gm.hits + 1
     gm.score = gm.score + 1
@@ -205,7 +226,11 @@ sub phy.stepOne(i, dt)
   bal.x(i) = nx
   bal.y(i) = ny
   phy.cellCollide(i)
-  if phy.cellY(bal.y(i)) >= lay.kill_row then
+  if phy.cellY(bal.y(i)) >= lay.kill_row and bal.vy(i) > 0 then
+    if not gm.landSet then
+      gm.landSet = TRUE
+      gm.landX = bal.x(i) \ FP
+    end if
     phy.kill(i)
     exit sub
   end if
@@ -252,6 +277,13 @@ sub phy.drawAll()
   for i = 0 to BALL_MAX - 1
     if bal.on(i) then phy.drawBall(i)
   next i
+  for i = 0 to 3
+    if spk.t(i) > 0 then
+      ui.spr(SH_SPARK_X + spk.f(i) * 16, SH_SPARK_Y, 14, 14, spk.x(i) - 6, spk.y(i) - 6)
+      scr.markA(spk.x(i) - 8, spk.y(i) - 8, 16, 16)
+      spk.t(i) = spk.t(i) - 1
+    end if
+  next i
 end sub
 
 sub phy.fireSwarm()
@@ -267,7 +299,9 @@ sub phy.fireSwarm()
   for i = 0 to n - 1
     phy_j = phy.slot()
     if phy_j < 0 then exit for
-    phy.spawn(phy_j, ang + (i - (n - 1) \ 2) * spread, spd)
+    phy.spawn(phy_j, ang, spd)
+    bal.x(phy_j) = bal.x(phy_j) + phy.sin256(ang) * i * 14
+    bal.y(phy_j) = bal.y(phy_j) - phy.cos256(ang) * i * 14
   next i
   gm.volleyT = timer
   gm.ballsRef = n
