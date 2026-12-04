@@ -2,7 +2,7 @@ name: Package dist apps
 
 # Rebuild dist/*.app from games/ when sources change; refresh index.json
 # whenever dist/*.app, community/, or hub tools change. Commits back with
-# [skip ci] so the bot push does not retrigger Actions (no loop).
+# [skip actions] so the bot push does not retrigger Actions (no loop).
 on:
   push:
     branches:
@@ -65,7 +65,7 @@ jobs:
               echo "dist/ unchanged"
               exit 0
             fi
-            git commit -m "Update packaged games in dist/ [skip ci]"
+            git commit -m "Update packaged games in dist/ [skip actions]"
             if git push origin master; then
               echo "pushed dist/ update"
               exit 0
