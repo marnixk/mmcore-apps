@@ -4,7 +4,7 @@ const PH_AIM = 0, PH_VOLLEY = 1
 const FRAME_MS = 16, IDLE_MS = 4, TICK_MS = 5
 const AIM_STEP = 4
 
-dim gm.diff, gm.level, gm.score, gm.hits, gm.quit, gm.over
+dim gm.diff, gm.level, gm.score, gm.hits, gm.quit, gm.over, gm.ballsRef
 dim gm.phase, gm.aimAng, gm.reserve, gm.spdBase, gm.prismUsed, gm.volleyT
 dim gm.drawing, gm.cleared
 dim fr.due, gm_tick_now, gm_tick_last
@@ -74,6 +74,9 @@ sub gm.endVolley()
     exit sub
   end if
   bd.dropRows()
+  bd.spawnTopRow(gm.level, gm.diff)
+  gm.level = gm.level + 1
+  bd.lvl = gm.level
   bd.redrawAll()
   gm.checkLose()
   gm.redrawScene()
@@ -166,6 +169,7 @@ sub gm.setupLevel()
   gm.phase = PH_AIM
   gm.aimAng = 90
   gm.reserve = df.balls0(gm.diff)
+  gm.ballsRef = gm.reserve
   gm.spdBase = df.spd0(gm.diff)
   gm.prismUsed = FALSE
   gm.volleyT = 0

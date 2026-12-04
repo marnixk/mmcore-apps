@@ -42,8 +42,7 @@ end sub
 
 sub intro.hints()
   scr.copyA(lay.mx + 10, lay.my + 72, lay.mw - 20, 12, PG_TITLE)
-  txtC df.hint1$(menu.diff), lay.mx + lay.mw \ 2, lay.my + 72, df.style(menu.diff)
-  txtC df.hint2$(menu.diff), lay.mx + lay.mw \ 2, lay.my + 82, F_GREY
+  txtC df.hint1$(menu.diff), lay.mx + lay.mw \ 2, lay.my + 74, F_GREY
   scr.markA(lay.mx + 10, lay.my + 72, lay.mw - 20, 14)
 end sub
 

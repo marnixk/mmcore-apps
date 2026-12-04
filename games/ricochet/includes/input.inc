@@ -18,7 +18,7 @@ function key.isQuit(k$)
 end function
 
 function key.isFire(k$)
-  key.isFire = (k$ = chr$(K_SPACE))
+  key.isFire = (k$ = chr$(K_SPACE) or key.isEnter(k$))
 end function
 
 const KQ_MAX = 4

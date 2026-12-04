@@ -270,5 +270,6 @@ sub phy.fireSwarm()
     phy.spawn(phy_j, ang + (i - (n - 1) \ 2) * spread, spd)
   next i
   gm.volleyT = timer
+  gm.ballsRef = n
   gm.phase = PH_VOLLEY
 end sub

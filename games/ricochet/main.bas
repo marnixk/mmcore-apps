@@ -27,8 +27,8 @@ dim df.balls0(2) = (6, 4, 3)
 dim df.spd0(2) = (520, 600, 680)
 dim df.hpPct(2) = (75, 100, 130)
 ' difficulty hint lines (menu)
-dim string df.hint1$(2) = ("MORE BALLS", "BALANCED", "FEWER BALLS")
-dim string df.hint2$(2) = ("SLOWER  LOWER HP", "STANDARD PACE", "FASTER  TOUGHER HP")
+dim string df.hint1$(2) = ("MORE PRISMS, SOFTER WALL", "HP GROWS WITH YOUR SWARM", "FEWER PRISMS, HOT WALL")
+dim string df.hint2$(2) = ("", "", "")
 
 #include "includes/screen.inc"
 #include "includes/font.inc"
