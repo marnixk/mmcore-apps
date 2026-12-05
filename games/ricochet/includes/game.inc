@@ -2,13 +2,15 @@
 
 const PH_AIM = 0, PH_VOLLEY = 1
 const FRAME_MS = 16, IDLE_MS = 4, TICK_MS = 5
-const AIM_STEP = 4
+const AIM_TAP = 3, AIM_FINE = 1
+const AIM_HOLD = 150, AIM_ACCEL = 240
+const AIM_RATE = 70, AIM_RATE2 = 110, AIM_FRATE = 24
 
 dim gm.diff, gm.level, gm.score, gm.hits, gm.quit, gm.over, gm.ballsRef
 dim gm.landSet, gm.landX
 dim gm.phase, gm.aimAng, gm.reserve, gm.spdBase, gm.prismUsed, gm.volleyT
-dim gm.drawing, gm.cleared
-dim fr.due, gm_tick_now, gm_tick_last
+dim gm.drawing, gm.cleared, gm.aimDirty, gm.aimAcc
+dim fr.due, gm_tick_now, gm_tick_last, gm_aim_last
 
 ' a numbered block on the kill row ends the game; a wedge, prism or pickup there pops
 sub gm.checkLose()
@@ -20,6 +22,7 @@ sub gm.checkLose()
     elseif t <> T_EMPTY and t <> T_BLOCK then
       bd.typ(c, lay.kill_row) = T_EMPTY
       bd.hp(c, lay.kill_row) = 0
+      bd.hits(c, lay.kill_row) = 0
       bd.dirty = TRUE
     end if
   next c
@@ -28,13 +31,21 @@ end sub
 sub gm.drawHud()
   local x, y, n
   x = lay.lx - 20
-  y = lay.ly - 16
-  scr.copyA(x, y, 70, 22, PG_GAME)
+  y = lay.ly - 20
+  scr.copyA(x, y, 70, 21, PG_GAME)
   ui.launcher(lay.lx, lay.ly)
   n = gm.reserve
   if gm.phase = PH_VOLLEY then n = phy.active()
-  txt "x" + str$(n), lay.lx + 14, lay.ly - 8, F_GOLD
-  scr.markA(x, y, 70, 22)
+  txt "x" + str$(n), lay.lx + 14, lay.ly - 10, F_GOLD
+  scr.markA(x, y, 70, 21)
+end sub
+
+' gold floor lip plus the brass band under it. Drawn last so the launcher, the count and balls cannot punch a hole in it.
+sub gm.floorRail()
+  local w
+  w = lay.cols * lay.cell + 2 * lay.th
+  scr.copyA(lay.fx, lay.floor_y, w, lay.th + 1, PG_GAME)
+  scr.markA(lay.fx, lay.floor_y, w, lay.th + 1)
 end sub
 
 ' dotted aim: first leg gold, later bounces cyan, ghost ball on the first block
@@ -92,15 +103,70 @@ sub gm.redrawScene()
   gm.drawHud()
   phy.drawAll()
   gm.drawAim()
+  gm.floorRail()
   scr.markA(lay.wx - lay.th, lay.wy - lay.th, lay.cols * lay.cell + lay.th * 2, lay.rows * lay.cell + lay.th * 2)
 end sub
 
+' aim only: restore the well from the clean page, then the new arc. One flush, so the dots do not flicker.
+sub gm.repaintAim()
+  gm.drawing = TRUE
+  if bd.dirty then bd.redrawAll()
+  page write PG_BACK
+  bd.blitWell()
+  gm.drawHud()
+  gm.drawAim()
+  gm.floorRail()
+  if scr.dirty then scr.flush()
+  gm.drawing = FALSE
+end sub
+
 ' aimAng is degrees off straight up: negative aims left, positive aims right
-sub gm.aimKey(d)
-  if d = 0 then gm.aimAng = max(-78, gm.aimAng - 1)
-  if d = 1 then gm.aimAng = min(78, gm.aimAng + 1)
-  if d = 2 then gm.aimAng = max(-78, gm.aimAng - AIM_STEP)
-  if d = 3 then gm.aimAng = min(78, gm.aimAng + AIM_STEP)
+sub gm.aimNudge(d, n)
+  local s, a
+  s = n
+  if d = 0 or d = 2 then s = -n
+  a = gm.aimAng + s
+  if a < -78 then a = -78
+  if a > 78 then a = 78
+  if a = gm.aimAng then exit sub
+  gm.aimAng = a
+  gm.aimDirty = TRUE
+end sub
+
+' from the tick. Each press is one step. A hold past AIM_HOLD streams, and speeds up after AIM_ACCEL.
+' Release clears key.held in key.poll, so the stream stops on that tick.
+sub gm.aimTick()
+  local dt, d, rate, step, now
+  now = timer
+  dt = now - gm_aim_last
+  gm_aim_last = now
+  if dt < 1 then exit sub
+  if dt > 40 then dt = 40
+  do
+    if key.qn = 0 then exit do
+    d = key.pop()
+    if d < 2 then
+      gm.aimNudge(d, AIM_FINE)
+    else
+      gm.aimNudge(d, AIM_TAP)
+    end if
+  loop
+  d = key.held
+  if d < 0 then
+    gm.aimAcc = 0
+    exit sub
+  end if
+  if now < key.t0 + AIM_HOLD then exit sub
+  rate = AIM_FRATE
+  if d >= 2 then
+    rate = AIM_RATE
+    if now >= key.t0 + AIM_HOLD + AIM_ACCEL then rate = AIM_RATE2
+  end if
+  gm.aimAcc = gm.aimAcc + rate * dt
+  step = gm.aimAcc \ 1000
+  if step > 4 then step = 4
+  gm.aimAcc = gm.aimAcc - step * 1000
+  if step > 0 then gm.aimNudge(d, step)
 end sub
 
 sub gm.endVolley()
@@ -131,6 +197,8 @@ sub gm.handlers(on)
   if on then
     key.reset()
     gm_tick_last = timer
+    gm_aim_last = timer
+    gm.aimAcc = 0
     fr.due = timer
     on key key.onKey
     settick TICK_MS, gm.tick
@@ -145,6 +213,10 @@ sub gm.tick()
   key.poll()
   if gm.drawing then exit sub
   if key.pause then exit sub
+  if gm.phase = PH_AIM then
+    gm.aimTick()
+    exit sub
+  end if
   if gm.phase <> PH_VOLLEY then
     gm_tick_last = timer
     exit sub
@@ -187,13 +259,15 @@ sub gm.play()
       if gm.quit then exit do
     end if
     if gm.phase = PH_AIM then
-      pk = key.pop()
-      if pk >= 0 then gm.aimKey(pk)
       if key.fire then
         key.fire = FALSE
         phy.fireSwarm()
         gm.redrawScene()
         scr.present()
+        gm.aimDirty = FALSE
+      elseif gm.aimDirty then
+        gm.aimDirty = FALSE
+        gm.repaintAim()
       end if
     end if
     if gm.endFlag then
@@ -202,10 +276,12 @@ sub gm.play()
       if gm.cleared or gm.over then exit do
     end if
     if timer >= fr.due then
-      gm.drawing = TRUE
-      gm.redrawScene()
-      gm.drawing = FALSE
-      if scr.dirty then scr.flush()
+      if gm.phase <> PH_AIM then
+        gm.drawing = TRUE
+        gm.redrawScene()
+        gm.drawing = FALSE
+        if scr.dirty then scr.flush()
+      end if
       fr.due = timer + FRAME_MS
     end if
     pause max(1, min(IDLE_MS, fr.due - timer))
@@ -228,8 +304,12 @@ sub gm.setupLevel()
   gm.prismUsed = FALSE
   gm.volleyT = 0
   phy.clear()
+  gm.aimDirty = FALSE
+  gm.aimAcc = 0
+  gm_aim_last = timer
   gm.drawHud()
   gm.drawAim()
+  gm.floorRail()
   scr.present()
 end sub
 

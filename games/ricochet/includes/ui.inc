@@ -23,8 +23,9 @@ sub ui.pill(x, y, i, sel)
   ui.spr(sx, SH_PILL_Y + i * 18, PILL_W, PILL_H, x, y)
 end sub
 
+' cup floor sits on the last interior pixel; the blit stops there so it cannot cover the rail
 sub ui.launcher(x, y)
-  ui.spr(SH_LAUNCH_X, SH_LAUNCH_Y, 36, 20, x - 16, y - 16)
+  ui.spr(SH_LAUNCH_X, SH_LAUNCH_Y, 36, 19, x - 16, y - 18)
 end sub
 
 dim ui.py

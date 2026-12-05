@@ -1,6 +1,6 @@
 ' well.inc - 7x15 grid, level fill, drawing on PG_WELL.
 
-dim bd.typ(6, 14), bd.hp(6, 14), bd.dir(6, 14), bd.dx(14)
+dim bd.typ(6, 14), bd.hp(6, 14), bd.dir(6, 14), bd.hits(6, 14), bd.dx(14)
 dim bd.dirty = TRUE, bd.lvl = 1, bd.drift = -1
 
 function bd.inWell(c, r)
@@ -14,6 +14,7 @@ sub bd.clear()
       bd.typ(c, r) = T_EMPTY
       bd.hp(c, r) = 0
       bd.dir(c, r) = 0
+      bd.hits(c, r) = 0
     next c
   next r
   for r = 0 to lay.rows - 1
@@ -148,13 +149,37 @@ sub bd.dropRows()
       bd.typ(c, r) = bd.typ(c, r - 1)
       bd.hp(c, r) = bd.hp(c, r - 1)
       bd.dir(c, r) = bd.dir(c, r - 1)
+      bd.hits(c, r) = bd.hits(c, r - 1)
     next c
   next r
   bd.dx(0) = 0
   for c = 0 to lay.cols - 1
     bd.typ(c, 0) = T_EMPTY
     bd.hp(c, 0) = 0
+    bd.dir(c, 0) = 0
+    bd.hits(c, 0) = 0
   next c
+  bd.dirty = TRUE
+end sub
+
+' sheet order TL, TR, BL, BR. Clockwise on screen is TL, TR, BR, BL.
+function bd.rotCW(d)
+  if d = 0 then
+    bd.rotCW = 1
+  elseif d = 1 then
+    bd.rotCW = 3
+  elseif d = 3 then
+    bd.rotCW = 2
+  else
+    bd.rotCW = 0
+  end if
+end function
+
+sub bd.wedgeHit(c, r)
+  bd.hits(c, r) = bd.hits(c, r) + 1
+  if bd.hits(c, r) < 8 then exit sub
+  bd.hits(c, r) = 0
+  bd.dir(c, r) = bd.rotCW(bd.dir(c, r))
   bd.dirty = TRUE
 end sub
 
@@ -193,7 +218,7 @@ end sub
 sub bd.redrawAll()
   local c, r
   page write PG_WELL
-  scr.copyA(lay.fx, lay.fy, lay.cols * lay.cell + 2 * lay.th, lay.rows * lay.cell + lay.th, PG_GAME)
+  scr.copyA(lay.fx, lay.fy, lay.cols * lay.cell + 2 * lay.th, lay.rows * lay.cell + 2 * lay.th, PG_GAME)
   for r = 0 to lay.rows - 1
     for c = 0 to lay.cols - 1
       if bd.typ(c, r) <> T_EMPTY then bd.drawCell(c, r)

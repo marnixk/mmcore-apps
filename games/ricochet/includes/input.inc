@@ -36,7 +36,7 @@ sub key.onKey()
     if ko_k$ = "" then exit do
     ko_d = asc(ko_k$) - K_UP
     if ko_d >= 0 and ko_d <= 3 then
-      if not (key.ah(ko_d) and key.isDown(ko_d)) then key.press(ko_d)
+      if not key.ah(ko_d) then key.press(ko_d)
     elseif key.isPause(ko_k$) then
       key.pause = TRUE
     elseif key.isFire(ko_k$) then
