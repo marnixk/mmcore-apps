@@ -12,11 +12,14 @@ dim bal.on(BALL_MAX - 1)
 dim bal.x(BALL_MAX - 1), bal.y(BALL_MAX - 1)
 dim bal.vx(BALL_MAX - 1), bal.vy(BALL_MAX - 1)
 dim bal.last(BALL_MAX - 1), bal.stuck(BALL_MAX - 1)
+dim bal.wc(BALL_MAX - 1), bal.wr(BALL_MAX - 1), bal.wt(BALL_MAX - 1)
 dim bal.n = 0
+
+const WEDGE_COOL = 90
 
 dim integer phy_c, phy_r, phy_x, phy_y, phy_nx, phy_ny
 dim integer phy_ax, phy_ay, phy_bx, phy_by
-dim integer phy_i, phy_j, phy_spd
+dim integer phy_i, phy_j, phy_spd, phy_m
 
 function phy.sin256(ang)
   phy.sin256 = (sin(ang * 3.14159265 / 180) * 256)
@@ -30,6 +33,8 @@ sub phy.clear()
   local i
   for i = 0 to BALL_MAX - 1
     bal.on(i) = FALSE
+    bal.wc(i) = -1
+    bal.wr(i) = -1
   next i
   bal.n = 0
 end sub
@@ -54,6 +59,8 @@ sub phy.spawn(i, ang, spd)
   if bal.vx(i) = 0 and bal.vy(i) = 0 then bal.vy(i) = -spd * 128
   bal.last(i) = timer
   bal.stuck(i) = 0
+  bal.wc(i) = -1
+  bal.wr(i) = -1
   bal.n = bal.n + 1
 end sub
 
@@ -146,6 +153,44 @@ sub phy.wedgeBounce(i, d)
   bal.stuck(i) = 0
 end sub
 
+' move the centre out of this cell along the 45 degree exit so the next step cannot re-hit it
+sub phy.wedgePush(i, c, r, d)
+  phy_ax = lay.wx + c * lay.cell + bd.dx(r)
+  phy_ay = lay.wy + r * lay.cell
+  phy_bx = bal.x(i) \ FP
+  phy_by = bal.y(i) \ FP
+  for phy_j = 1 to lay.cell + 6
+    if d = 0 or d = 2 then
+      phy_bx = phy_bx + 1
+    else
+      phy_bx = phy_bx - 1
+    end if
+    if d = 0 or d = 1 then
+      phy_by = phy_by + 1
+    else
+      phy_by = phy_by - 1
+    end if
+    if phy_bx < phy_ax or phy_bx >= phy_ax + lay.cell then exit for
+    if phy_by < phy_ay or phy_by >= phy_ay + lay.cell then exit for
+  next phy_j
+  if d = 0 or d = 2 then
+    phy_bx = phy_bx + 2
+  else
+    phy_bx = phy_bx - 2
+  end if
+  if d = 0 or d = 1 then
+    phy_by = phy_by + 2
+  else
+    phy_by = phy_by - 2
+  end if
+  if phy_bx < lay.wx + 3 then phy_bx = lay.wx + 3
+  if phy_bx > lay.wx + lay.cols * lay.cell - 4 then phy_bx = lay.wx + lay.cols * lay.cell - 4
+  if phy_by < lay.wy + 3 then phy_by = lay.wy + 3
+  if phy_by > lay.floor_y - 3 then phy_by = lay.floor_y - 3
+  bal.x(i) = phy_bx * FP + FP \ 2
+  bal.y(i) = phy_by * FP
+end sub
+
 sub phy.splitPrism(i)
   local j, spd, ax, ay
   if gm.prismUsed then exit sub
@@ -165,6 +210,8 @@ sub phy.splitPrism(i)
   bal.vy(j) = -ax
   bal.last(j) = timer
   bal.stuck(j) = 0
+  bal.wc(j) = -1
+  bal.wr(j) = -1
   bal.n = bal.n + 1
 end sub
 
@@ -193,7 +240,32 @@ sub phy.cellCollide(i)
     exit sub
   end if
   if bd.typ(phy_c, phy_r) = T_WEDGE then
-    phy.wedgeBounce(i, bd.dir(phy_c, phy_r))
+    if bal.wc(i) = phy_c and bal.wr(i) = phy_r then
+      if timer - bal.wt(i) < WEDGE_COOL then exit sub
+    end if
+    phy_ax = lay.wx + phy_c * lay.cell + bd.dx(phy_r)
+    phy_ay = lay.wy + phy_r * lay.cell
+    phy_bx = bal.x(i) \ FP - phy_ax
+    phy_by = bal.y(i) \ FP - phy_ay
+    phy_m = lay.cell - 1
+    phy_nx = 0
+    if bd.dir(phy_c, phy_r) = 0 then
+      if phy_bx + phy_by <= phy_m + 2 then phy_nx = 1
+    elseif bd.dir(phy_c, phy_r) = 1 then
+      if phy_by <= phy_bx + 2 then phy_nx = 1
+    elseif bd.dir(phy_c, phy_r) = 2 then
+      if phy_by + 2 >= phy_bx then phy_nx = 1
+    else
+      if phy_bx + phy_by >= phy_m - 2 then phy_nx = 1
+    end if
+    if phy_nx = 0 then exit sub
+    phy_spd = bd.dir(phy_c, phy_r)
+    phy.wedgeBounce(i, phy_spd)
+    phy.wedgePush(i, phy_c, phy_r, phy_spd)
+    bal.wc(i) = phy_c
+    bal.wr(i) = phy_r
+    bal.wt(i) = timer
+    bd.wedgeHit(phy_c, phy_r)
     exit sub
   end if
   if bd.typ(phy_c, phy_r) = T_PRISM then
