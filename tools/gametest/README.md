@@ -29,6 +29,20 @@ Modes (from `modes.txt`): MODE 19 (1366×768), MODE 20 (683×384), MODE 16
 Outputs live under `tools/gametest/out/smoke-<game>-<mode>/` (PNG screenshots,
 `serial.log`, `check.txt`).
 
+## Logic probe (no harness)
+
+```bash
+tools/gametest/probe.sh myprobe games/ricochet "MODE 11,16"
+```
+
+For checks that run far more BASIC lines than a screenshot profile has script
+steps (the harness advances one step per program line, and its `wait` freezes
+the program). The game's hook gets `TH_PROBE=1` and makes the program run its
+probe straight away and `END`; mmcore runs the single line `MODE ... : RUN ...`
+and exits. Every `C:/*log.txt` the probe writes is appended to `serial.log`, so
+a line starting with `?` fails the run. `smoke.sh` runs it at every mode when
+`hooks/<game>.py` handles `TH_PROBE` (Ricochet: `hooks/ricochet_probe.inc`).
+
 ## Single run
 
 ```bash
