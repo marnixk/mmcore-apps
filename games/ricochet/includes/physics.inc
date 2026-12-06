@@ -21,12 +21,13 @@ dim integer phy_c, phy_r, phy_x, phy_y, phy_nx, phy_ny
 dim integer phy_ax, phy_ay, phy_bx, phy_by
 dim integer phy_i, phy_j, phy_spd, phy_m
 
-function phy.sin256(ang)
-  phy.sin256 = (sin(ang * 3.14159265 / 180) * 256)
+' unit aim vector. ang stays float; the only rounding is the caller's CINT into pixels or FP.
+function phy.aimSin(ang as float) as float
+  phy.aimSin = sin(ang * 3.14159265 / 180)
 end function
 
-function phy.cos256(ang)
-  phy.cos256 = (cos(ang * 3.14159265 / 180) * 256)
+function phy.aimCos(ang as float) as float
+  phy.aimCos = cos(ang * 3.14159265 / 180)
 end function
 
 sub phy.clear()
@@ -50,12 +51,15 @@ function phy.slot()
   phy.slot = -1
 end function
 
-sub phy.spawn(i, ang, spd)
+sub phy.spawn(i, ang as float, spd)
+  local float s, c
+  s = phy.aimSin(ang)
+  c = phy.aimCos(ang)
   bal.on(i) = TRUE
   bal.x(i) = lay.lx * FP
   bal.y(i) = lay.ly * FP
-  bal.vx(i) = (phy.sin256(ang) * spd) \ 2
-  bal.vy(i) = -(phy.cos256(ang) * spd) \ 2
+  bal.vx(i) = cint(s * spd * 128)
+  bal.vy(i) = -cint(c * spd * 128)
   if bal.vx(i) = 0 and bal.vy(i) = 0 then bal.vy(i) = -spd * 128
   bal.last(i) = timer
   bal.stuck(i) = 0
@@ -359,7 +363,8 @@ sub phy.drawAll()
 end sub
 
 sub phy.fireSwarm()
-  local i, n, ang, spd, spread
+  local float ang
+  local i, n, spd, spread
   phy.clear()
   gm.prismUsed = FALSE
   n = gm.reserve
@@ -372,8 +377,8 @@ sub phy.fireSwarm()
     phy_j = phy.slot()
     if phy_j < 0 then exit for
     phy.spawn(phy_j, ang, spd)
-    bal.x(phy_j) = bal.x(phy_j) + phy.sin256(ang) * i * 14
-    bal.y(phy_j) = bal.y(phy_j) - phy.cos256(ang) * i * 14
+    bal.x(phy_j) = bal.x(phy_j) + cint(phy.aimSin(ang) * i * 14 * FP)
+    bal.y(phy_j) = bal.y(phy_j) - cint(phy.aimCos(ang) * i * 14 * FP)
   next i
   gm.volleyT = timer
   gm.ballsRef = n

@@ -30,6 +30,11 @@ def apply(game_dir: str, extra: str) -> None:
             "  gm.handlers(TRUE)\n"
         )
     else:
+        old = "sub gm.play()\n  local pk\n  gm.handlers(TRUE)\n"
+        new = "sub gm.play()\n  local pk\n  gm.aimProbe()\n  gm.handlers(TRUE)\n"
+        if old not in text:
+            raise SystemExit(f"ricochet hook: play pattern not found in {path}")
+        text = text.replace(old, new, 1)
         old = "        phy.fireSwarm()\n        gm.redrawScene()\n        scr.present()\n"
         new = (
             "        phy.fireSwarm()\n"
