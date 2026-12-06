@@ -100,6 +100,11 @@ set -e
 echo "exit=$rc" >> "$out/serial.log"
 
 cp "$drv/g/th.log" "$out/" 2>/dev/null || true
+if [ -f "$croot/C/aimlog.txt" ]; then
+  cp "$croot/C/aimlog.txt" "$out/"
+  printf '\n' >> "$out/serial.log"
+  cat "$out/aimlog.txt" >> "$out/serial.log"
+fi
 
 "$PY" "$TDIR/ppm_to_png.py" "$out"
 
