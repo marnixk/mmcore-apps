@@ -105,6 +105,11 @@ if [ -f "$croot/C/aimlog.txt" ]; then
   printf '\n' >> "$out/serial.log"
   cat "$out/aimlog.txt" >> "$out/serial.log"
 fi
+if [ -f "$croot/C/balllog.txt" ]; then
+  cp "$croot/C/balllog.txt" "$out/"
+  printf '\n' >> "$out/serial.log"
+  cat "$out/balllog.txt" >> "$out/serial.log"
+fi
 
 "$PY" "$TDIR/ppm_to_png.py" "$out"
 

@@ -1,43 +1,104 @@
-' physics.inc - sub-pixel balls (FP=256), bounces, prism split, volley timing.
+' physics.inc - float balls, swept sub-steps, timed volley, wedges and prisms.
+'
+' Positions are art pixels and velocities art px per ms, all FLOAT (the game runs
+' under option default integer, so every float here is declared as one). The
+' only rounding is CINT when a ball is plotted.
+'
+' Each ball moves in sub-steps of at most STEP_MAX px (half the ball radius), x
+' then y. A sub-step that would make the ball's box overlap a numbered block is
+' undone and that velocity component flips, so a ball can never tunnel and each
+' contact is exactly one hit. Walls and the ceiling mirror the overshoot.
 
-const FP = 256
-const BALL_MAX = 28
+const BALL_MAX = 64
+const BALL_CAP = 50
+const BALL_R = 3.5
+const STEP_MAX = 1.75
+const FIRE_GAP = 80
 const FLIP_PCT = 3
 const VOLLEY_MS = 14000
-const SPEEDUP = 106
-const STUCK_MS = 900
-const STUCK_MIN = 8000
+const SPEEDUP = 1.06
+const WEDGE_COOL = 90
+const PRISM_DEG = 25
+const MIN_VY = 0.2
+const GHOST = BALL_MAX
 
-dim bal.on(BALL_MAX - 1)
-dim bal.x(BALL_MAX - 1), bal.y(BALL_MAX - 1)
-dim bal.vx(BALL_MAX - 1), bal.vy(BALL_MAX - 1)
-dim bal.last(BALL_MAX - 1), bal.stuck(BALL_MAX - 1)
-dim bal.wc(BALL_MAX - 1), bal.wr(BALL_MAX - 1), bal.wt(BALL_MAX - 1)
+' slot GHOST is the dry-run ball the aim arc traces with
+dim bal.on(BALL_MAX)
+dim float bal.x(BALL_MAX), bal.y(BALL_MAX), bal.vx(BALL_MAX), bal.vy(BALL_MAX)
+dim float bal.sp(BALL_MAX), bal.wt(BALL_MAX), bal.t0(BALL_MAX)
+dim float bal.fx(BALL_MAX), bal.fy(BALL_MAX)
+dim bal.wc(BALL_MAX), bal.wr(BALL_MAX), bal.fe(BALL_MAX)
 dim bal.n = 0
 
-const WEDGE_COOL = 90
+' volley state: sim clock (ms of simulated time), timed launches
+dim float gm.simT, gm.nextFire, gm.fireAng, gm.fireSpd
+dim gm.toFire, gm.fired, gm.landed
 
-dim integer phy_c, phy_r, phy_x, phy_y, phy_nx, phy_ny
-dim integer phy_ax, phy_ay, phy_bx, phy_by
-dim integer phy_i, phy_j, phy_spd, phy_m
+' test counters (cheap, always on)
+dim phy.hitN, phy.wallN
 
-' unit aim vector. ang stays float; the only rounding is the caller's CINT into pixels or FP.
-function phy.aimSin(ang as float) as float
-  phy.aimSin = sin(ang * 3.14159265 / 180)
+' event codes for bal.fe (first thing a ball touched) and phy_stop (arc)
+const EV_NONE = 0, EV_LEFT = 1, EV_RIGHT = 2, EV_TOP = 3, EV_BLOCK = 4, EV_SPECIAL = 5
+
+dim float phy_wl, phy_wr, phy_wt, phy_land, phy_sx, phy_sy, phy_low, phy_x, phy_y
+dim integer phy_c, phy_r, phy_stop, phy_dry, phy_k, phy_n
+dim float phy_bx, phy_by, phy_m, phy_ov, phy_best
+' scratch for phy.solidAt: globals, because LOCAL costs time on every call and
+' this runs twice per sub-step near the blocks (nothing it calls uses them)
+dim integer so_r, so_r0, so_r1, so_c, so_c0, so_c1
+dim float so_cx, so_cy, so_ox, so_oy
+' same for the per-ball, per-tick paths (phy.advance, phy.special, phy.hit)
+dim integer ad_k, ad_n, sp_t, hit_flip
+dim float ad_h
+
+' unit aim vector. ang stays float; the only rounding is the caller's CINT into pixels.
+function phy.aimSin(f_ang as float) as float
+  phy.aimSin = sin(f_ang * 3.14159265 / 180)
 end function
 
-function phy.aimCos(ang as float) as float
-  phy.aimCos = cos(ang * 3.14159265 / 180)
+function phy.aimCos(f_ang as float) as float
+  phy.aimCos = cos(f_ang * 3.14159265 / 180)
 end function
+
+' well bounds for the ball centre, and the launch point (also the arc start)
+sub phy.bounds()
+  phy_wl = lay.wx + BALL_R
+  phy_wr = lay.wx + lay.cols * lay.cell - BALL_R
+  phy_wt = lay.wy + BALL_R
+  phy_sx = lay.lx
+  phy_sy = lay.ly - 8
+  phy_land = phy_sy
+  phy.lowMark()
+end sub
+
+' phy_low: bottom edge of the lowest row holding anything. Below it a ball only
+' needs the wall checks, which is where it spends most of its flight. Rows only
+' empty out during a volley, so the mark set at launch stays safe.
+sub phy.lowMark()
+  local r, c
+  phy_low = lay.wy
+  for r = lay.rows - 1 to 0 step -1
+    for c = 0 to lay.cols - 1
+      if bd.typ(c, r) <> T_EMPTY then
+        phy_low = lay.wy + (r + 1) * lay.cell
+        exit sub
+      end if
+    next c
+  next r
+end sub
 
 sub phy.clear()
   local i
-  for i = 0 to BALL_MAX - 1
+  for i = 0 to BALL_MAX
     bal.on(i) = FALSE
     bal.wc(i) = -1
     bal.wr(i) = -1
   next i
   bal.n = 0
+  gm.toFire = 0
+  gm.fired = 0
+  gm.landed = 0
+  phy.bounds()
 end sub
 
 function phy.slot()
@@ -51,29 +112,23 @@ function phy.slot()
   phy.slot = -1
 end function
 
-sub phy.spawn(i, ang as float, spd)
-  local float s, c
-  s = phy.aimSin(ang)
-  c = phy.aimCos(ang)
+' spd is art px per second
+sub phy.spawn(i, f_ang as float, f_spd as float)
   bal.on(i) = TRUE
-  bal.x(i) = lay.lx * FP
-  bal.y(i) = lay.ly * FP
-  bal.vx(i) = cint(s * spd * 128)
-  bal.vy(i) = -cint(c * spd * 128)
-  if bal.vx(i) = 0 and bal.vy(i) = 0 then bal.vy(i) = -spd * 128
-  bal.last(i) = timer
-  bal.stuck(i) = 0
+  bal.x(i) = phy_sx
+  bal.y(i) = phy_sy
+  bal.sp(i) = f_spd / 1000.0
+  bal.vx(i) = phy.aimSin(f_ang) * bal.sp(i)
+  bal.vy(i) = -phy.aimCos(f_ang) * bal.sp(i)
+  bal.t0(i) = gm.simT
   bal.wc(i) = -1
   bal.wr(i) = -1
-  bal.n = bal.n + 1
+  bal.fe(i) = EV_NONE
+  if i < GHOST then bal.n = bal.n + 1
 end sub
 
 function phy.active()
-  local i, n = 0
-  for i = 0 to BALL_MAX - 1
-    if bal.on(i) then n = n + 1
-  next i
-  phy.active = n
+  phy.active = bal.n
 end function
 
 sub phy.kill(i)
@@ -83,41 +138,7 @@ sub phy.kill(i)
   if bal.n < 0 then bal.n = 0
 end sub
 
-function phy.cellX(px)
-  phy.cellX = (px \ FP - lay.wx) \ lay.cell
-end function
-
-function phy.cellY(py)
-  phy.cellY = (py \ FP - lay.wy) \ lay.cell
-end function
-
-function phy.wallHit(px, py)
-  local sx, sy
-  sx = px \ FP
-  sy = py \ FP
-  if sx <= lay.wx or sx >= lay.wx + lay.cols * lay.cell then phy.wallHit = TRUE : exit function
-  if sy <= lay.wy then phy.wallHit = TRUE : exit function
-  phy.wallHit = FALSE
-end function
-
-sub phy.reflectVX(i)
-  bal.vx(i) = -bal.vx(i)
-end sub
-
-sub phy.reflectVY(i)
-  bal.vy(i) = -bal.vy(i)
-end sub
-
 dim spk.x(3), spk.y(3), spk.f(3), spk.t(3), spk.n
-
-function phy.maybeFlip(i)
-  phy.maybeFlip = FALSE
-  if int(rnd * 100) < FLIP_PCT then
-    bal.vx(i) = -bal.vx(i)
-    bal.vy(i) = -bal.vy(i)
-    phy.maybeFlip = TRUE
-  end if
-end function
 
 sub phy.spark(px, py, flip)
   local i
@@ -130,220 +151,321 @@ sub phy.spark(px, py, flip)
   spk.n = i + 1
 end sub
 
-sub phy.nudge(i)
-  bal.vx(i) = (int(rnd * 160) - 80) * 200
-  bal.vy(i) = -(120 + int(rnd * 60)) * 200
+' first event of a ball, for the arc comparison in the smoke test
+sub phy.event(i, e)
+  if bal.fe(i) <> EV_NONE then exit sub
+  bal.fe(i) = e
+  bal.fx(i) = bal.x(i)
+  bal.fy(i) = bal.y(i)
 end sub
 
-' sheet order is TL, TR, BL, BR. The hypotenuse throws the ball away from the solid corner at 45 degrees.
-sub phy.wedgeBounce(i, d)
-  local sp
-  sp = (abs(bal.vx(i)) + abs(bal.vy(i))) \ 2
-  if sp < 80 then sp = gm.spdBase \ 2
-  select case d
-    case 0
-      bal.vx(i) = sp
-      bal.vy(i) = sp
-    case 1
-      bal.vx(i) = -sp
-      bal.vy(i) = sp
-    case 2
-      bal.vx(i) = sp
-      bal.vy(i) = -sp
-    case 3
-      bal.vx(i) = -sp
-      bal.vy(i) = -sp
-  end select
-  bal.stuck(i) = 0
-end sub
+' numbered block overlapping the ball box at (x, y)? Picks the cell with the most
+' overlap so a seam between two blocks counts as one hit. Sets phy_c, phy_r.
+function phy.solidAt(f_so_x as float, f_so_y as float)
+  local so_r, so_r0, so_r1, so_c, so_c0, so_c1
+  local float f_so_cx, f_so_cy, f_so_ox, f_so_oy
+  phy.solidAt = FALSE
+  phy_best = 0
+  so_r0 = int((f_so_y - BALL_R - lay.wy) / lay.cell)
+  so_r1 = int((f_so_y + BALL_R - lay.wy) / lay.cell)
+  if so_r0 < 0 then so_r0 = 0
+  if so_r1 > lay.rows - 1 then so_r1 = lay.rows - 1
+  for so_r = so_r0 to so_r1
+    so_c0 = int((f_so_x - BALL_R - lay.wx - bd.dx(so_r)) / lay.cell)
+    so_c1 = int((f_so_x + BALL_R - lay.wx - bd.dx(so_r)) / lay.cell)
+    if so_c0 < 0 then so_c0 = 0
+    if so_c1 > lay.cols - 1 then so_c1 = lay.cols - 1
+    for so_c = so_c0 to so_c1
+      if bd.typ(so_c, so_r) = T_BLOCK then
+        if bd.hp(so_c, so_r) > 0 then
+          f_so_cx = lay.wx + so_c * lay.cell + bd.dx(so_r)
+          f_so_cy = lay.wy + so_r * lay.cell
+          f_so_ox = min(f_so_x + BALL_R, f_so_cx + lay.cell) - max(f_so_x - BALL_R, f_so_cx)
+          f_so_oy = min(f_so_y + BALL_R, f_so_cy + lay.cell) - max(f_so_y - BALL_R, f_so_cy)
+          if f_so_ox > 0 and f_so_oy > 0 and f_so_ox * f_so_oy > phy_best then
+            phy_best = f_so_ox * f_so_oy
+            phy_c = so_c
+            phy_r = so_r
+            phy.solidAt = TRUE
+          end if
+        end if
+      end if
+    next so_c
+  next so_r
+end function
 
-' move the centre out of this cell along the 45 degree exit so the next step cannot re-hit it
-sub phy.wedgePush(i, c, r, d)
-  phy_ax = lay.wx + c * lay.cell + bd.dx(r)
-  phy_ay = lay.wy + r * lay.cell
-  phy_bx = bal.x(i) \ FP
-  phy_by = bal.y(i) \ FP
-  for phy_j = 1 to lay.cell + 6
-    if d = 0 or d = 2 then
-      phy_bx = phy_bx + 1
+' one hit on the block phy_c, phy_r: exactly one HP, redraw, spark, 3% surprise flip.
+' The flip sends the ball straight back along its incoming path (never into the block).
+sub phy.hit(i, axis)
+  hit_flip = FALSE
+  if int(rnd * 100) < FLIP_PCT then
+    hit_flip = TRUE
+    if axis = 0 then
+      bal.vy(i) = -bal.vy(i)
     else
-      phy_bx = phy_bx - 1
+      bal.vx(i) = -bal.vx(i)
     end if
-    if d = 0 or d = 1 then
-      phy_by = phy_by + 1
-    else
-      phy_by = phy_by - 1
-    end if
-    if phy_bx < phy_ax or phy_bx >= phy_ax + lay.cell then exit for
-    if phy_by < phy_ay or phy_by >= phy_ay + lay.cell then exit for
-  next phy_j
-  if d = 0 or d = 2 then
-    phy_bx = phy_bx + 2
-  else
-    phy_bx = phy_bx - 2
   end if
-  if d = 0 or d = 1 then
-    phy_by = phy_by + 2
-  else
-    phy_by = phy_by - 2
-  end if
-  if phy_bx < lay.wx + 3 then phy_bx = lay.wx + 3
-  if phy_bx > lay.wx + lay.cols * lay.cell - 4 then phy_bx = lay.wx + lay.cols * lay.cell - 4
-  if phy_by < lay.wy + 3 then phy_by = lay.wy + 3
-  if phy_by > lay.floor_y - 3 then phy_by = lay.floor_y - 3
-  bal.x(i) = phy_bx * FP + FP \ 2
-  bal.y(i) = phy_by * FP
+  phy.spark(cint(bal.x(i)), cint(bal.y(i)), hit_flip)
+  bd.hitBlock(phy_c, phy_r)
+  phy.hitN = phy.hitN + 1
+  gm.hits = gm.hits + 1
+  gm.score = gm.score + 1
 end sub
 
+' keep a ball from going nearly flat after a split (no endless wall-to-wall run)
+sub phy.fixAngle(i)
+  local float f_sp, f_ay
+  f_sp = bal.sp(i)
+  f_ay = f_sp * MIN_VY
+  if abs(bal.vy(i)) >= f_ay then exit sub
+  if bal.vy(i) < 0 then
+    bal.vy(i) = -f_ay
+  else
+    bal.vy(i) = f_ay
+  end if
+  if bal.vx(i) < 0 then
+    bal.vx(i) = -sqr(f_sp * f_sp - f_ay * f_ay)
+  else
+    bal.vx(i) = sqr(f_sp * f_sp - f_ay * f_ay)
+  end if
+end sub
+
+sub phy.rotate(i, f_dg as float)
+  local float f_s, f_c, f_vx
+  f_s = sin(f_dg * 3.14159265 / 180)
+  f_c = cos(f_dg * 3.14159265 / 180)
+  f_vx = bal.vx(i)
+  bal.vx(i) = f_vx * f_c - bal.vy(i) * f_s
+  bal.vy(i) = f_vx * f_s + bal.vy(i) * f_c
+end sub
+
+' the first prism hit in a volley splits the ball into two, PRISM_DEG either side
+' of its path at the same speed. Every prism shatters on contact.
 sub phy.splitPrism(i)
-  local j, spd, ax, ay
+  local j
   if gm.prismUsed then exit sub
   gm.prismUsed = TRUE
   j = phy.slot()
   if j < 0 then exit sub
-  spd = abs(bal.vx(i)) + abs(bal.vy(i))
-  if spd < 200 then spd = gm.spdBase
-  ax = (bal.vx(i) * 7) \ 10
-  ay = (bal.vy(i) * 7) \ 10
-  bal.vx(i) = -ay
-  bal.vy(i) = ax
   bal.on(j) = TRUE
   bal.x(j) = bal.x(i)
   bal.y(j) = bal.y(i)
-  bal.vx(j) = ay
-  bal.vy(j) = -ax
-  bal.last(j) = timer
-  bal.stuck(j) = 0
+  bal.vx(j) = bal.vx(i)
+  bal.vy(j) = bal.vy(i)
+  bal.sp(j) = bal.sp(i)
+  bal.t0(j) = gm.simT
   bal.wc(j) = -1
   bal.wr(j) = -1
+  bal.fe(j) = EV_SPECIAL
+  bal.fx(j) = bal.x(i)
+  bal.fy(j) = bal.y(i)
   bal.n = bal.n + 1
+  phy.rotate(i, PRISM_DEG)
+  phy.rotate(j, -PRISM_DEG)
+  phy.fixAngle(i)
+  phy.fixAngle(j)
 end sub
 
-sub phy.cellCollide(i)
-  phy_r = phy.cellY(bal.y(i))
-  phy_c = bal.x(i) \ FP - lay.wx
-  if phy_r >= 0 and phy_r < lay.rows then phy_c = phy_c - bd.dx(phy_r)
-  phy_c = phy_c \ lay.cell
-  if not bd.inWell(phy_c, phy_r) then exit sub
-  if bd.typ(phy_c, phy_r) = T_BLOCK then
-    phy_ax = lay.wx + phy_c * lay.cell
-    phy_ay = lay.wy + phy_r * lay.cell
-    phy_bx = bal.x(i) \ FP
-    phy_by = bal.y(i) \ FP
-  phy_nx = abs(phy_bx - phy_ax)
-  phy_ny = abs(phy_by - phy_ay)
-    if phy_nx < phy_ny then
-      phy.reflectVX(i)
-    else
-      phy.reflectVY(i)
-    end if
-    phy.spark(phy_bx, phy_by, phy.maybeFlip(i))
-    bd.hitBlock(phy_c, phy_r)
-    gm.hits = gm.hits + 1
-    gm.score = gm.score + 1
-    exit sub
-  end if
-  if bd.typ(phy_c, phy_r) = T_WEDGE then
-    if bal.wc(i) = phy_c and bal.wr(i) = phy_r then
-      if timer - bal.wt(i) < WEDGE_COOL then exit sub
-    end if
-    phy_ax = lay.wx + phy_c * lay.cell + bd.dx(phy_r)
-    phy_ay = lay.wy + phy_r * lay.cell
-    phy_bx = bal.x(i) \ FP - phy_ax
-    phy_by = bal.y(i) \ FP - phy_ay
-    phy_m = lay.cell - 1
-    phy_nx = 0
-    if bd.dir(phy_c, phy_r) = 0 then
-      if phy_bx + phy_by <= phy_m + 2 then phy_nx = 1
-    elseif bd.dir(phy_c, phy_r) = 1 then
-      if phy_by <= phy_bx + 2 then phy_nx = 1
-    elseif bd.dir(phy_c, phy_r) = 2 then
-      if phy_by + 2 >= phy_bx then phy_nx = 1
-    else
-      if phy_bx + phy_by >= phy_m - 2 then phy_nx = 1
-    end if
-    if phy_nx = 0 then exit sub
-    phy_spd = bd.dir(phy_c, phy_r)
-    phy.wedgeBounce(i, phy_spd)
-    phy.wedgePush(i, phy_c, phy_r, phy_spd)
-    bal.wc(i) = phy_c
-    bal.wr(i) = phy_r
-    bal.wt(i) = timer
-    bd.wedgeHit(phy_c, phy_r)
-    exit sub
-  end if
-  if bd.typ(phy_c, phy_r) = T_PRISM then
-    phy.splitPrism(i)
-    bd.typ(phy_c, phy_r) = T_EMPTY
-    bd.dirty = TRUE
-    exit sub
-  end if
-  if bd.typ(phy_c, phy_r) = T_PLUS then
-    if gm.reserve < 99 then gm.reserve = gm.reserve + 1
-    bd.typ(phy_c, phy_r) = T_EMPTY
-    bd.dirty = TRUE
-    phy.reflectVY(i)
-  end if
-end sub
-
-sub phy.stepOne(i, dt)
-  local nx, ny, sp
-  if not bal.on(i) then exit sub
-  nx = bal.x(i) + (bal.vx(i) * dt) \ 1000
-  ny = bal.y(i) + (bal.vy(i) * dt) \ 1000
-  if phy.wallHit(nx, bal.y(i)) then
-    phy.reflectVX(i)
-    nx = bal.x(i) + (bal.vx(i) * dt) \ 1000
-  end if
-  if ny < lay.wy * FP then
-    phy.reflectVY(i)
-    ny = bal.y(i) + (bal.vy(i) * dt) \ 1000
-  end if
-  bal.x(i) = nx
-  bal.y(i) = ny
-  phy.cellCollide(i)
-  if phy.cellY(bal.y(i)) >= lay.kill_row and bal.vy(i) > 0 then
-    if not gm.landSet then
-      gm.landSet = TRUE
-      gm.landX = bal.x(i) \ FP
-    end if
-    phy.kill(i)
-    exit sub
-  end if
-  if bal.y(i) \ FP > lay.floor_y + 40 then
-    phy.kill(i)
-    exit sub
-  end if
-  sp = abs(bal.vx(i)) + abs(bal.vy(i))
-  if sp < STUCK_MIN then
-    bal.stuck(i) = bal.stuck(i) + dt
-    if bal.stuck(i) > STUCK_MS then phy.nudge(i)
+' is the ball touching the solid half of wedge c, r? (sheet order TL, TR, BL, BR)
+function phy.inWedge(i, c, r)
+  local d
+  local float f_k
+  phy_bx = bal.x(i) - (lay.wx + c * lay.cell + bd.dx(r))
+  phy_by = bal.y(i) - (lay.wy + r * lay.cell)
+  phy_m = lay.cell
+  f_k = BALL_R
+  d = bd.dir(c, r)
+  if d = 0 then
+    phy.inWedge = (phy_bx + phy_by <= phy_m + f_k)
+  elseif d = 1 then
+    phy.inWedge = (phy_by <= phy_bx + f_k)
+  elseif d = 2 then
+    phy.inWedge = (phy_by >= phy_bx - f_k)
   else
-    bal.stuck(i) = 0
+    phy.inWedge = (phy_bx + phy_by >= phy_m - f_k)
   end if
+end function
+
+' the hypotenuse throws the ball away from the solid corner at 45 degrees, same speed,
+' then the centre is pushed clear of the wedge so the next step cannot re-hit it.
+sub phy.wedge(i, c, r)
+  local d, j
+  local float f_s, f_px, f_py
+  if bal.wc(i) = c and bal.wr(i) = r then
+    if gm.simT - bal.wt(i) < WEDGE_COOL then exit sub
+  end if
+  if not phy.inWedge(i, c, r) then exit sub
+  if phy_dry then
+    phy_stop = EV_SPECIAL
+    exit sub
+  end if
+  phy.event(i, EV_SPECIAL)
+  d = bd.dir(c, r)
+  f_s = bal.sp(i) * 0.70710678
+  if d = 0 or d = 2 then bal.vx(i) = f_s else bal.vx(i) = -f_s
+  if d = 0 or d = 1 then bal.vy(i) = f_s else bal.vy(i) = -f_s
+  f_px = bal.x(i)
+  f_py = bal.y(i)
+  for j = 1 to lay.cell + 6
+    if not phy.inWedge(i, c, r) then exit for
+    bal.x(i) = bal.x(i) + sgn(bal.vx(i))
+    bal.y(i) = bal.y(i) + sgn(bal.vy(i))
+  next j
+  bal.x(i) = bal.x(i) + sgn(bal.vx(i))
+  bal.y(i) = bal.y(i) + sgn(bal.vy(i))
+  if bal.x(i) < phy_wl then bal.x(i) = phy_wl
+  if bal.x(i) > phy_wr then bal.x(i) = phy_wr
+  if bal.y(i) < phy_wt then bal.y(i) = phy_wt
+  ' never push into a numbered block: stay at the contact point, the 90 ms ignore covers it
+  if phy.solidAt(bal.x(i), bal.y(i)) then
+    bal.x(i) = f_px
+    bal.y(i) = f_py
+  end if
+  bal.wc(i) = c
+  bal.wr(i) = r
+  bal.wt(i) = gm.simT
+  bd.wedgeHit(c, r)
 end sub
 
-sub phy.step(dt)
+' wedge, prism or ring under the ball centre
+sub phy.special(i)
+  phy_r = int((bal.y(i) - lay.wy) / lay.cell)
+  if phy_r < 0 or phy_r >= lay.rows then exit sub
+  phy_c = int((bal.x(i) - lay.wx - bd.dx(phy_r)) / lay.cell)
+  if phy_c < 0 or phy_c >= lay.cols then exit sub
+  sp_t = bd.typ(phy_c, phy_r)
+  if sp_t = T_EMPTY or sp_t = T_BLOCK then exit sub
+  if sp_t = T_WEDGE then
+    phy.wedge(i, phy_c, phy_r)
+    exit sub
+  end if
+  if phy_dry then
+    phy_stop = EV_SPECIAL
+    exit sub
+  end if
+  phy.event(i, EV_SPECIAL)
+  if sp_t = T_PRISM then phy.splitPrism(i)
+  if sp_t = T_PLUS then
+    if gm.reserve < BALL_CAP then gm.reserve = gm.reserve + 1
+  end if
+  bd.typ(phy_c, phy_r) = T_EMPTY
+  bd.hp(phy_c, phy_r) = 0
+  bd.dirty = TRUE
+end sub
+
+' one swept sub-step of h ms: x then y. phy_dry traces without touching the board
+' and stops (phy_stop) at the first block or special, for the aim arc.
+sub phy.sub(i, f_h as float)
+  phy_x = bal.x(i) + bal.vx(i) * f_h
+  if phy_x < phy_wl then
+    phy_x = phy_wl + phy_wl - phy_x
+    bal.vx(i) = abs(bal.vx(i))
+    phy.event(i, EV_LEFT)
+    phy.wallN = phy.wallN + 1
+  elseif phy_x > phy_wr then
+    phy_x = phy_wr + phy_wr - phy_x
+    bal.vx(i) = -abs(bal.vx(i))
+    phy.event(i, EV_RIGHT)
+    phy.wallN = phy.wallN + 1
+  end if
+  phy_y = bal.y(i) + bal.vy(i) * f_h
+  if phy_y < phy_wt then
+    phy_y = phy_wt + phy_wt - phy_y
+    bal.vy(i) = abs(bal.vy(i))
+    phy.event(i, EV_TOP)
+    phy.wallN = phy.wallN + 1
+  end if
+  ' open floor area under every block: walls only
+  if phy_y - BALL_R >= phy_low and bal.y(i) - BALL_R >= phy_low then
+    bal.x(i) = phy_x
+    bal.y(i) = phy_y
+    exit sub
+  end if
+  if phy.solidAt(phy_x, bal.y(i)) then
+    if phy_dry then
+      phy_stop = EV_BLOCK
+      exit sub
+    end if
+    phy.event(i, EV_BLOCK)
+    bal.vx(i) = -bal.vx(i)
+    phy.hit(i, 0)
+  else
+    bal.x(i) = phy_x
+  end if
+  if phy.solidAt(bal.x(i), phy_y) then
+    if phy_dry then
+      phy_stop = EV_BLOCK
+      exit sub
+    end if
+    phy.event(i, EV_BLOCK)
+    bal.vy(i) = -bal.vy(i)
+    phy.hit(i, 1)
+  else
+    bal.y(i) = phy_y
+  end if
+  phy.special(i)
+end sub
+
+' advance one ball dt ms in sub-steps no longer than STEP_MAX px; land on the floor
+sub phy.advance(i, f_dt as float)
+  if f_dt <= 0 then exit sub
+  ad_n = int(bal.sp(i) * f_dt / STEP_MAX) + 1
+  ad_h = f_dt / ad_n
+  for ad_k = 1 to ad_n
+    phy.sub(i, ad_h)
+    if bal.vy(i) > 0 and bal.y(i) >= phy_land then
+      if not gm.landSet then
+        gm.landSet = TRUE
+        gm.landX = cint(bal.x(i))
+      end if
+      gm.landed = gm.landed + 1
+      phy.kill(i)
+      exit sub
+    end if
+  next ad_k
+end sub
+
+' dt ms of simulated time: move the balls in flight, then launch any that are due
+' this step and move each by the part of the step after its launch time, so the
+' swarm stays evenly spaced on the aimed line whatever the tick length.
+sub phy.step(f_dt as float)
   local i
-  if gm.volleyT > 0 and timer - gm.volleyT > VOLLEY_MS then
+  local float f_t
+  if gm.simT - gm.volleyT > VOLLEY_MS then
     for i = 0 to BALL_MAX - 1
       if bal.on(i) then
-        bal.vx(i) = (bal.vx(i) * SPEEDUP) \ 100
-        bal.vy(i) = (bal.vy(i) * SPEEDUP) \ 100
+        bal.vx(i) = bal.vx(i) * SPEEDUP
+        bal.vy(i) = bal.vy(i) * SPEEDUP
+        bal.sp(i) = bal.sp(i) * SPEEDUP
       end if
     next i
-    gm.volleyT = timer
+    gm.fireSpd = gm.fireSpd * SPEEDUP
+    gm.volleyT = gm.simT
   end if
+  phy_dry = FALSE
   for i = 0 to BALL_MAX - 1
-    if bal.on(i) then phy.stepOne(i, dt)
+    if bal.on(i) then phy.advance(i, f_dt)
   next i
+  f_t = gm.simT + f_dt
+  do while gm.toFire > 0
+    if gm.nextFire > f_t then exit do
+    i = phy.slot()
+    if i < 0 then exit do
+    gm.simT = gm.nextFire
+    phy.spawn(i, gm.fireAng, gm.fireSpd)
+    gm.toFire = gm.toFire - 1
+    gm.fired = gm.fired + 1
+    gm.nextFire = gm.nextFire + FIRE_GAP
+    phy.advance(i, f_t - gm.simT)
+  loop
+  gm.simT = f_t
 end sub
 
 sub phy.drawBall(i)
   local px, py
-  if not bal.on(i) then exit sub
-  px = bal.x(i) \ FP
-  py = bal.y(i) \ FP
+  px = cint(bal.x(i))
+  py = cint(bal.y(i))
   ui.ball(px, py, (timer \ 80 + i) mod 3)
   scr.markA(px - BALL_SZ, py - BALL_SZ, BALL_SZ * 2 + 2, BALL_SZ * 2 + 2)
 end sub
@@ -362,25 +484,19 @@ sub phy.drawAll()
   next i
 end sub
 
+' arm the volley: the whole swarm leaves on gm.aimAng, one ball every FIRE_GAP ms.
+' The swarm size (gm.reserve) carries over; rings grow it.
 sub phy.fireSwarm()
-  local float ang
-  local i, n, spd, spread
   phy.clear()
   gm.prismUsed = FALSE
-  n = gm.reserve
-  if n < 1 then n = 1
-  gm.reserve = 0
-  spd = gm.spdBase
-  spread = 8
-  ang = gm.aimAng
-  for i = 0 to n - 1
-    phy_j = phy.slot()
-    if phy_j < 0 then exit for
-    phy.spawn(phy_j, ang, spd)
-    bal.x(phy_j) = bal.x(phy_j) + cint(phy.aimSin(ang) * i * 14 * FP)
-    bal.y(phy_j) = bal.y(phy_j) - cint(phy.aimCos(ang) * i * 14 * FP)
-  next i
-  gm.volleyT = timer
-  gm.ballsRef = n
+  if gm.reserve < 1 then gm.reserve = 1
+  gm.toFire = gm.reserve
+  gm.ballsRef = gm.reserve
+  gm.fireAng = gm.aimAng
+  gm.fireSpd = gm.spdBase / 2.0
+  gm.simT = 0
+  gm.nextFire = 0
+  gm.volleyT = 0
+  gm.landSet = FALSE
   gm.phase = PH_VOLLEY
 end sub

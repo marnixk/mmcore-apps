@@ -1,17 +1,20 @@
 ' game.inc - play loop: aim, volley physics, wall drop, level advance.
 
 const PH_AIM = 0, PH_VOLLEY = 1
-const FRAME_MS = 16, IDLE_MS = 4, TICK_MS = 5
+const FRAME_MS = 16, IDLE_MS = 4, TICK_MS = 5, TICK_CAP = 40
 const AIM_TAP = 1, AIM_FINE = 0.25
 const AIM_HOLD = 150, AIM_ACCEL = 240
 const AIM_RATE = 40, AIM_RATE2 = 110, AIM_FRATE = 15
 
 dim gm.diff, gm.level, gm.score, gm.hits, gm.quit, gm.over, gm.ballsRef
 dim gm.landSet, gm.landX
-dim gm.phase, gm.reserve, gm.spdBase, gm.prismUsed, gm.volleyT
+dim gm.phase, gm.reserve, gm.spdBase, gm.prismUsed
+dim float gm.volleyT
 dim gm.drawing, gm.cleared, gm.aimDirty, gm.aimDir
 dim float gm.aimAng, gm.aimHeld
-dim fr.due, gm_tick_now, gm_tick_last, gm_aim_last
+dim fr.due, gm_tick_now, gm_aim_last
+' float: an integer clock drops the fraction of every tick and the swarm runs slow
+dim float gm_tick_last
 
 ' a numbered block on the kill row ends the game; a wedge, prism or pickup there pops
 sub gm.checkLose()
@@ -36,7 +39,7 @@ sub gm.drawHud()
   scr.copyA(x, y, 70, 21, PG_GAME)
   ui.launcher(lay.lx, lay.ly)
   n = gm.reserve
-  if gm.phase = PH_VOLLEY then n = phy.active()
+  if gm.phase = PH_VOLLEY then n = gm.toFire + phy.active()
   txt "x" + str$(n), lay.lx + 14, lay.ly - 10, F_GOLD
   scr.markA(x, y, 70, 21)
 end sub
@@ -50,43 +53,27 @@ sub gm.floorRail()
 end sub
 
 ' dotted aim: first leg gold, later bounces cyan, ghost ball on the first block.
-' x,y stay float; cint only when a pixel is plotted.
+' The arc is traced by the physics itself (a dry-run ghost ball through phy.sub),
+' so it starts where the swarm launches and bounces exactly where the balls will.
 sub gm.drawAim()
-  local float x, y, vx, vy
-  local n, seg, hit, c, r, px, py
+  local n, seg, w0, px, py
   if gm.phase <> PH_AIM then exit sub
-  x = lay.lx
-  y = lay.ly - 8
-  vx = phy.aimSin(gm.aimAng)
-  vy = -phy.aimCos(gm.aimAng)
+  phy.bounds()
+  phy.spawn(GHOST, gm.aimAng, 1000)
+  phy_dry = TRUE
+  phy_stop = EV_NONE
+  w0 = phy.wallN
   seg = 0
-  hit = FALSE
-  px = cint(x)
-  py = cint(y)
+  px = cint(bal.x(GHOST))
+  py = cint(bal.y(GHOST))
   page write PG_BACK
   for n = 1 to 80
-    x = x + vx * 2.5
-    y = y + vy * 2.5
-    if x <= lay.wx + 1 or x >= lay.wx + lay.cols * lay.cell - 2 then
-      vx = -vx
-      seg = seg + 1
-    end if
-    if y <= lay.wy + 1 then
-      vy = -vy
-      seg = seg + 1
-    end if
+    phy.sub(GHOST, 2.5)
+    if phy_stop <> EV_NONE then exit for
+    seg = phy.wallN - w0
     if seg > 2 then exit for
-    px = cint(x)
-    py = cint(y)
-    c = (px - lay.wx) \ lay.cell
-    r = (py - lay.wy) \ lay.cell
-    if r >= 0 and r < lay.rows then c = (px - lay.wx - bd.dx(r)) \ lay.cell
-    if bd.inWell(c, r) then
-      if bd.typ(c, r) <> T_EMPTY then
-        hit = TRUE
-        exit for
-      end if
-    end if
+    px = cint(bal.x(GHOST))
+    py = cint(bal.y(GHOST))
     if n mod 2 = 0 then
       if seg = 0 then
         box px * scr.sc, py * scr.sc, scr.sc + 1, scr.sc + 1, 1, rgb(255, 214, 96), rgb(255, 214, 96)
@@ -95,7 +82,10 @@ sub gm.drawAim()
       end if
     end if
   next n
-  if hit then ui.ball(px, py, 2)
+  if phy_stop <> EV_NONE then ui.ball(cint(bal.x(GHOST)), cint(bal.y(GHOST)), 2)
+  phy.wallN = w0
+  phy_dry = FALSE
+  bal.on(GHOST) = FALSE
   scr.markA(lay.wx, lay.wy, lay.cols * lay.cell, lay.rows * lay.cell)
 end sub
 
@@ -128,56 +118,56 @@ sub gm.repaintAim()
 end sub
 
 ' aimAng is degrees off straight up: negative aims left, positive aims right.
-' n must be float: an integer parameter truncates 0.25 to 0.
-sub gm.aimAdd(d, n as float)
-  local float s, a
-  s = n
-  if d = 0 or d = 2 then s = -n
-  a = gm.aimAng + s
-  if a < -78 then a = -78
-  if a > 78 then a = 78
-  if a = gm.aimAng then exit sub
-  gm.aimAng = a
+' f_n must be float: an integer parameter truncates 0.25 to 0.
+sub gm.aimAdd(d, f_n as float)
+  local float f_s, f_a
+  f_s = f_n
+  if d = 0 or d = 2 then f_s = -f_n
+  f_a = gm.aimAng + f_s
+  if f_a < -78 then f_a = -78
+  if f_a > 78 then f_a = 78
+  if f_a = gm.aimAng then exit sub
+  gm.aimAng = f_a
   gm.aimDirty = TRUE
 end sub
 
 ' degrees since the press: none until AIM_HOLD, then AIM_RATE, then AIM_RATE2.
 ' Up/Down stay on the slow rate. This is the integral, not a per-tick integer step.
-function gm.aimTravel(d, elapsed as float) as float
-  local float t, head
-  if elapsed <= AIM_HOLD then
+function gm.aimTravel(d, f_elapsed as float) as float
+  local float f_t, f_head
+  if f_elapsed <= AIM_HOLD then
     gm.aimTravel = 0
     exit function
   end if
-  t = elapsed - AIM_HOLD
+  f_t = f_elapsed - AIM_HOLD
   if d < 2 then
-    gm.aimTravel = t * AIM_FRATE / 1000.0
+    gm.aimTravel = f_t * AIM_FRATE / 1000.0
     exit function
   end if
-  if t <= AIM_ACCEL then
-    gm.aimTravel = t * AIM_RATE / 1000.0
+  if f_t <= AIM_ACCEL then
+    gm.aimTravel = f_t * AIM_RATE / 1000.0
     exit function
   end if
-  head = AIM_ACCEL * AIM_RATE / 1000.0
-  gm.aimTravel = head + (t - AIM_ACCEL) * AIM_RATE2 / 1000.0
+  f_head = AIM_ACCEL * AIM_RATE / 1000.0
+  gm.aimTravel = f_head + (f_t - AIM_ACCEL) * AIM_RATE2 / 1000.0
 end function
 
-sub gm.aimStream(d, elapsed as float)
-  local float target, delta
+sub gm.aimStream(d, f_elapsed as float)
+  local float f_target, f_delta
   if d <> gm.aimDir then
     gm.aimDir = d
     gm.aimHeld = 0
   end if
-  target = gm.aimTravel(d, elapsed)
-  delta = target - gm.aimHeld
-  gm.aimHeld = target
-  if delta <> 0 then gm.aimAdd(d, delta)
+  f_target = gm.aimTravel(d, f_elapsed)
+  f_delta = f_target - gm.aimHeld
+  gm.aimHeld = f_target
+  if f_delta <> 0 then gm.aimAdd(d, f_delta)
 end sub
 
 ' from the tick. A press is one step. A hold adds the rate times real elapsed seconds.
 ' Release clears key.held in key.poll, so the stream stops on that tick.
 sub gm.aimTick()
-  local float elapsed
+  local float f_elapsed
   local d, now
   now = timer
   do
@@ -200,18 +190,18 @@ sub gm.aimTick()
     gm.aimHeld = 0
     exit sub
   end if
-  elapsed = now - key.t0
-  gm.aimStream(d, elapsed)
+  f_elapsed = now - key.t0
+  gm.aimStream(d, f_elapsed)
 end sub
 
 ' smoke hook only. Ten left taps, then a one-second right hold sampled every
 ' TICK_MS. Elapsed is timer - key.t0, the same difference the tick uses.
 ' PAUSE would spin the harness one command per poll and jump the clock.
 sub gm.aimProbe()
-  local float saved, tap, held, prev, s, c, bx, by, bl, ux, uy, ex, ey, err
+  local float f_saved, f_tap, f_held, f_prev, f_s, f_c, f_bx, f_by, f_bl, f_ux, f_uy, f_ex, f_ey, f_err
   local i, saw
   open "C:/aimlog.txt" for output as #1
-  saved = gm.aimAng
+  f_saved = gm.aimAng
   gm.aimAng = 62
   gm.aimHeld = 0
   gm.aimDir = -1
@@ -223,47 +213,47 @@ sub gm.aimProbe()
   key.held = -1
   key.qn = 0
   key.ah(2) = FALSE
-  tap = gm.aimAng
-  print #1, "AIM TAP "; tap
-  if abs(tap - 52) > 0.0001 then print "?AIM TAP FAIL "; tap
+  f_tap = gm.aimAng
+  print #1, "AIM TAP "; f_tap
+  if abs(f_tap - 52) > 0.0001 then print "?AIM TAP FAIL "; f_tap
   gm.aimAng = 0
   gm.aimHeld = 0
   gm.aimDir = -1
   key.held = 3
-  prev = 0
+  f_prev = 0
   saw = FALSE
   for i = 0 to 200
     key.held = 3 : key.t0 = timer - i * TICK_MS : gm_aim_last = timer - 1 : gm.aimTick()
-    if gm.aimAng < prev - 2 then print "?AIM HOLD FAIL "; gm.aimAng
+    if gm.aimAng < f_prev - 2 then print "?AIM HOLD FAIL "; gm.aimAng
     if abs(gm.aimAng - cint(gm.aimAng)) > 0.01 then saw = TRUE
-    prev = gm.aimAng : print #1, "AIM HOLD "; gm.aimAng
+    f_prev = gm.aimAng : print #1, "AIM HOLD "; gm.aimAng
   next i
-  held = gm.aimAng
-  print #1, "AIM HOLD END "; held
+  f_held = gm.aimAng
+  print #1, "AIM HOLD END "; f_held
   if saw = FALSE then print "?AIM HOLD COARSE"
-  if abs(held - 76.7) > 0.6 then print "?AIM HOLD RANGE "; held
+  if abs(f_held - 76.7) > 0.6 then print "?AIM HOLD RANGE "; f_held
   gm.aimAng = 62.25
   if abs(gm.aimAng - 62.25) > 0.000001 then print "?AIM STORE FAIL "; gm.aimAng
-  s = phy.aimSin(gm.aimAng)
-  c = phy.aimCos(gm.aimAng)
+  f_s = phy.aimSin(gm.aimAng)
+  f_c = phy.aimCos(gm.aimAng)
   phy.clear()
-  phy.spawn(0, gm.aimAng, gm.spdBase)
-  bx = bal.vx(0) / 256.0
-  by = bal.vy(0) / 256.0
-  bl = sqr(bx * bx + by * by)
-  ux = bx / bl
-  uy = by / bl
-  ex = (s - ux) * 100
-  ey = (-c - uy) * 100
-  err = sqr(ex * ex + ey * ey)
-  print #1, "AIM ARC "; err
-  if err > 0.05 then print "?AIM ARC FAIL "; err
+  phy.spawn(0, gm.aimAng, gm.spdBase / 2.0)
+  f_bx = bal.vx(0)
+  f_by = bal.vy(0)
+  f_bl = sqr(f_bx * f_bx + f_by * f_by)
+  f_ux = f_bx / f_bl
+  f_uy = f_by / f_bl
+  f_ex = (f_s - f_ux) * 100
+  f_ey = (-f_c - f_uy) * 100
+  f_err = sqr(f_ex * f_ex + f_ey * f_ey)
+  print #1, "AIM ARC "; f_err
+  if f_err > 0.05 then print "?AIM ARC FAIL "; f_err
   close #1
   phy.clear()
   key.held = -1
   key.ah(3) = FALSE
   key.qn = 0
-  gm.aimAng = saved
+  gm.aimAng = f_saved
   gm.aimHeld = 0
   gm.aimDir = -1
   gm.aimDirty = FALSE
@@ -271,7 +261,7 @@ end sub
 
 sub gm.endVolley()
   gm.phase = PH_AIM
-  if gm.reserve < 1 then gm.reserve = df.balls0(gm.diff)
+  if gm.reserve < 1 then gm.reserve = 1
   if bd.countBlocks() = 0 then
     gm.cleared = TRUE
     exit sub
@@ -309,32 +299,26 @@ sub gm.handlers(on)
   end if
 end sub
 
+' The volley clock only runs while balls fly. During aim it is held at now, so the
+' first volley tick is one tick long (it used to replay the whole aim time at
+' 22 x 32 ms per tick). A late tick is capped, never fast-forwarded.
 sub gm.tick()
-  local dt, n
+  local float f_now, f_dt
   key.poll()
+  f_now = timer
   if gm.drawing then exit sub
   if key.pause then exit sub
-  if gm.phase = PH_AIM then
-    gm.aimTick()
-    exit sub
-  end if
   if gm.phase <> PH_VOLLEY then
-    gm_tick_last = timer
+    gm_tick_last = f_now
+    if gm.phase = PH_AIM then gm.aimTick()
     exit sub
   end if
-  n = 0
-  do
-    dt = timer - gm_tick_last
-    if dt < 1 then exit do
-    if dt > 32 then dt = 32
-    gm_tick_last = gm_tick_last + dt
-    phy.step(dt)
-    if phy.active() = 0 then
-      gm.endFlag = TRUE
-      exit do
-    end if
-    n = n + 1
-  loop until n >= 22
+  f_dt = f_now - gm_tick_last
+  if f_dt < 1 then exit sub
+  gm_tick_last = f_now
+  if f_dt > TICK_CAP then f_dt = TICK_CAP
+  phy.step(f_dt)
+  if gm.toFire = 0 and phy.active() = 0 then gm.endFlag = TRUE
 end sub
 
 dim gm.endFlag = FALSE
@@ -362,9 +346,12 @@ sub gm.play()
     if gm.phase = PH_AIM then
       if key.fire then
         key.fire = FALSE
+        gm.drawing = TRUE
         phy.fireSwarm()
         gm.redrawScene()
         scr.present()
+        gm_tick_last = timer
+        gm.drawing = FALSE
         gm.aimDirty = FALSE
       elseif gm.aimDirty then
         gm.aimDirty = FALSE
@@ -405,6 +392,7 @@ sub gm.setupLevel()
   gm.prismUsed = FALSE
   gm.volleyT = 0
   phy.clear()
+  phy.hitN = 0
   gm.aimDirty = FALSE
   gm.aimHeld = 0
   gm.aimDir = -1
