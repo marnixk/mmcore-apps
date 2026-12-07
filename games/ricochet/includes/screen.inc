@@ -12,7 +12,10 @@ dim dr.x(DR_MAX - 1), dr.y(DR_MAX - 1), dr.w(DR_MAX - 1), dr.h(DR_MAX - 1)
 dim dr.n = 0, scr.full = 0
 
 dim float scr.oldMode
-dim scr.W, scr.H, scr.sc, scr.lay
+' scr.W/H = size of the art layout in screen pixels (what the game draws into on
+' PG_BACK). scr.ox/oy = where that rectangle sits on page 0 (0 when the layout is the
+' whole screen). scr.stay = the current mode is kept (exact match or art fits inside it).
+dim scr.W, scr.H, scr.sc, scr.lay, scr.ox, scr.oy, scr.stay
 
 dim lay.mode, lay.W, lay.H, lay.sc, lay.aw, lay.ah, lay.res$
 dim lay.cols, lay.rows, lay.cell, lay.th, lay.fx, lay.fy, lay.wx, lay.wy, lay.floor_y, lay.kill_row
@@ -20,16 +23,36 @@ dim lay.lx, lay.ly
 dim lay.mx, lay.my, lay.mw, lay.mh, lay.px, lay.py, lay.pw, lay.ph
 dim lay.sx, lay.sy, lay.sw, lay.sh, lay.sstep
 
+' Pick the art layout for a w x h screen. Never switches to a bigger mode than the
+' current one (a bigger mode is scaled down by the display, which looked zoomed out):
+'  1. exact size match: that layout and its mode
+'  2. otherwise the largest layout whose art fits inside w x h: keep the current
+'     mode (scr.stay) and centre the art with an offset; margins get filled
+'  3. nothing fits (a tiny mode): the smallest layout at least as big, else the
+'     biggest, and its mode is set as before
 function scr.pickLayout(w, h)
-  local i, best, bw
+  local i, best, bw, ba
+  scr.stay = FALSE
   best = -1
   bw = 99999
+  ba = 0
   for i = 0 to LAY_N - 1
     if lay.ws(i) = w and lay.hs(i) = h then
       scr.pickLayout = i
       exit function
     end if
   next i
+  for i = 0 to LAY_N - 1
+    if lay.ws(i) <= w and lay.hs(i) <= h and lay.ws(i) * lay.hs(i) > ba then
+      best = i
+      ba = lay.ws(i) * lay.hs(i)
+    end if
+  next i
+  if best >= 0 then
+    scr.stay = TRUE
+    scr.pickLayout = best
+    exit function
+  end if
   for i = 0 to LAY_N - 1
     if lay.ws(i) >= w and lay.hs(i) >= h and lay.ws(i) < bw then
       best = i
@@ -49,19 +72,72 @@ function scr.pickLayout(w, h)
 end function
 
 sub scr.init()
-  local i, cm, bits
+  local i, cm, bits, low
   scr.oldMode = MM.INFO(MODE)
   cm = int(scr.oldMode)
   bits = cint((scr.oldMode - cm) * 100)
   i = scr.pickLayout(MM.HRES, MM.VRES)
   scr.lay = i
   lay.set(i)
+  low = (bits < 16)
   if bits < 16 then bits = 16
-  mode lay.mode, bits
+  if scr.stay then
+    ' keep the mode (only raise the colour depth if the art needs it)
+    if low then mode cm, bits
+    page write 0
+    cls rgb(10, 13, 38)
+  else
+    mode lay.mode, bits
+  end if
   locate , , 0
-  scr.W = MM.HRES
-  scr.H = MM.VRES
   scr.sc = lay.sc
+  scr.W = lay.aw * lay.sc
+  scr.H = lay.ah * lay.sc
+  scr.ox = (MM.HRES - scr.W) \ 2
+  scr.oy = (MM.VRES - scr.H) \ 2
+  if scr.ox < 0 then scr.ox = 0
+  if scr.oy < 0 then scr.oy = 0
+end sub
+
+' Margins around an off-centre layout: extend the game art outward. The side margins repeat
+' each row's edge colour (the darker of two samples a few pixels apart, so a laser beam
+' or star on the edge does not streak across the margin), the bottom margin repeats the
+' last row of PG_GAME (the grid lines run on), the top margin is the solid sky colour of
+' its first pixel. Reads PG_GAME, so call after it is loaded.
+dim integer mg.l(1079), mg.r(1079)
+sub scr.fillMargins()
+  local j, y, c, cb, a, b
+  if scr.ox = 0 and scr.oy = 0 then exit sub
+  page write PG_GAME
+  c = pixel(0, 0)
+  cb = pixel(0, scr.H - 1)
+  if scr.ox > 0 then
+    for y = 0 to scr.H - 1
+      a = pixel(0, y)
+      b = pixel(6, y)
+      if (b and 255) < (a and 255) then a = b
+      mg.l(y) = a
+      a = pixel(scr.W - 1, y)
+      b = pixel(scr.W - 7, y)
+      if (b and 255) < (a and 255) then a = b
+      mg.r(y) = a
+    next y
+  end if
+  page write 0
+  if scr.oy > 0 then
+    box 0, 0, MM.HRES, scr.oy, 1, c, c
+    box 0, scr.oy + scr.H, MM.HRES, MM.VRES - scr.oy - scr.H, 1, cb, cb
+    for j = 0 to MM.VRES - scr.oy - scr.H - 1
+      blit 0, scr.H - 1, scr.ox, scr.oy + scr.H + j, scr.W, 1, PG_GAME
+    next j
+  end if
+  if scr.ox > 0 then
+    for y = 0 to scr.H - 1
+      line 0, scr.oy + y, scr.ox - 1, scr.oy + y, 1, mg.l(y)
+      line scr.ox + scr.W, scr.oy + y, MM.HRES - 1, scr.oy + y, 1, mg.r(y)
+    next y
+  end if
+  page write PG_BACK
 end sub
 
 sub scr.loadAssets()
@@ -73,6 +149,7 @@ sub scr.loadAssets()
   page write PG_GAME
   load png "gfx/game_" + lay.res$ + ".png", 0, 0
   scr.useScores()
+  scr.fillMargins()
   page write PG_BACK
 end sub
 
@@ -108,7 +185,12 @@ sub scr.useDim()
 end sub
 
 sub scr.present()
-  page copy PG_BACK to 0
+  if scr.ox = 0 and scr.oy = 0 then
+    page copy PG_BACK to 0
+  else
+    page write 0
+    blit 0, 0, scr.ox, scr.oy, scr.W, scr.H, PG_BACK
+  end if
   page write PG_BACK
   scr.dirty = FALSE
   scr.full = FALSE
@@ -160,7 +242,7 @@ sub scr.flush()
   end if
   page write 0
   for scr_i = 0 to dr.n - 1
-    blit dr.x(scr_i), dr.y(scr_i), dr.x(scr_i), dr.y(scr_i), dr.w(scr_i), dr.h(scr_i), PG_BACK
+    blit dr.x(scr_i), dr.y(scr_i), dr.x(scr_i) + scr.ox, dr.y(scr_i) + scr.oy, dr.w(scr_i), dr.h(scr_i), PG_BACK
   next scr_i
   page write PG_BACK
   dr.n = 0

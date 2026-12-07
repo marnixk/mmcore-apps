@@ -221,6 +221,10 @@ sub gm.ballProbe()
   open "C:/balllog.txt" for output as #3
   print #3, "BALL PROBE mode "; lay.mode; " well x "; lay.wx; ".."; lay.wx + lay.cols * lay.cell;
   print #3, " launch "; lay.lx; ","; lay.ly - 8; " speed px/s "; gm.spdBase / 2
+  print #3, "PICK host "; MM.HRES; "x"; MM.VRES; " mode "; int(MM.INFO(MODE)); " layout "; lay.res$; " (mode "; lay.mode; ") scale "; scr.sc;
+  print #3, " art "; lay.aw; "x"; lay.ah; " offset "; scr.ox; ","; scr.oy; " stay "; scr.stay
+  if scr.ox < 0 or scr.oy < 0 or scr.ox + scr.W > MM.HRES or scr.oy + scr.H > MM.VRES then print #3, "?SCREEN LAYOUT OUTSIDE THE FRAMEBUFFER"
+  if scr.stay and (scr.ox * 2 + scr.W <> MM.HRES and scr.ox * 2 + scr.W + 1 <> MM.HRES) then print #3, "?SCREEN NOT CENTRED"
   savedX = lay.lx
   f_savedAng = gm.aimAng
   savedRes = gm.reserve

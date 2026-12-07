@@ -124,15 +124,15 @@ sub bd.spawnTopRow(level, diff)
   local c, roll
   for c = 0 to lay.cols - 1
     roll = int(rnd * 100)
-    if roll < 68 then
+    if roll < 48 then
       bd.typ(c, 0) = T_BLOCK
       bd.hp(c, 0) = bd.rollHp(level, diff)
-    elseif roll < 74 then
+    elseif roll < 54 then
       bd.typ(c, 0) = T_WEDGE
       bd.dir(c, 0) = int(rnd * 4)
-    elseif roll < 77 then
+    elseif roll < 57 then
       bd.typ(c, 0) = T_PRISM
-    elseif roll < 80 then
+    elseif roll < 60 then
       bd.typ(c, 0) = T_PLUS
     else
       bd.typ(c, 0) = T_EMPTY
