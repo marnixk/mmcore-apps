@@ -2,6 +2,6 @@ name=ricochet
 title=Ricochet
 author=Marnix Kok
 category=GAMES
-version=1.0.3
+version=1.0.4
 summary=Aim a swarm and ricochet it through the observatory well
 minver=0.313.0

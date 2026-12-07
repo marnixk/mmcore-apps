@@ -1,0 +1,8 @@
+# id mode_command resolution_label  (modes that are not an exact Ricochet layout size)
+x9|MODE 9,16|1024x768
+x15|MODE 15,16|1280x1024
+x12|MODE 12,16|960x540
+x10|MODE 10,16|848x480
+x8|MODE 8,16|640x480
+x18|MODE 18,16|640x360
+x4|MODE 4,16|480x432

@@ -24,7 +24,7 @@ dim string df.name$(2) = ("EASY", "MEDIUM", "HARD")
 dim df.style(2) = (F_GREEN, F_GOLD, F_RED)
 ' balls in the launcher at level start, base speed (art px/s at FP scale), HP scale %
 dim df.balls0(2) = (6, 4, 3)
-dim df.spd0(2) = (520, 600, 680)
+dim df.spd0(2) = (390, 450, 510)
 dim df.hpPct(2) = (75, 100, 130)
 ' difficulty hint lines (menu)
 dim string df.hint1$(2) = ("MORE PRISMS, SOFTER WALL", "HP GROWS WITH YOUR SWARM", "FEWER PRISMS, HOT WALL")
