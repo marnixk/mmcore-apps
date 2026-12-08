@@ -1,6 +1,6 @@
 """Shared pixel helpers for the Tetris assets (art units; 1 art px = 1 MODE-20 px = 2x2 MODE-19 px)."""
 from PIL import Image, ImageDraw, ImageFont
-import numpy as np, math
+import numpy as np, math, os
 
 BAYER4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 + 1/32
 
@@ -108,7 +108,7 @@ class Canvas:
         return im
 
 # ------------------------------------------------------------------ font: Press Start 2P at its native 8px grid (hard 1-bit)
-_FONT = ImageFont.truetype('/agent/repos/mmcore-apps/games/ricochet/art/fonts/PressStart2P.ttf', 8)
+_FONT = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts', 'PressStart2P.ttf'), 8)
 _gcache = {}
 def glyph(ch):
     if ch not in _gcache:

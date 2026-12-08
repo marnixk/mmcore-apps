@@ -1,7 +1,7 @@
 '
 '   RICOCHET - mmcore edition
 '
-'   Breakout-style ricochet: aim and fire a swarm of balls through a 7x15 well,
+'   Breakout-style ricochet: aim and fire a swarm of balls through a 9x15 well,
 '   wear down HP blocks, use wedges and prisms, grab extra balls. Walls drop
 '   after each volley. Completely silent (plays nicely with JUKE).
 '
