@@ -23,7 +23,7 @@ const DF_EASY = 0, DF_MEDIUM = 1, DF_HARD = 2
 dim string df.name$(2) = ("EASY", "MEDIUM", "HARD")
 dim df.style(2) = (F_GREEN, F_GOLD, F_RED)
 ' balls in the launcher at level start, base speed (art px/s at FP scale), HP scale %
-dim df.balls0(2) = (6, 4, 3)
+dim df.balls0(2) = (1, 1, 1)   ' 1.0.6: every difficulty starts with one ball
 dim df.spd0(2) = (390, 450, 510)
 dim df.hpPct(2) = (75, 100, 130)
 ' difficulty hint lines (menu)
