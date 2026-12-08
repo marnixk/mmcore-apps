@@ -52,7 +52,7 @@ sub pb.board(sc)
   bd.clear()
   for r = 0 to 3
     for c = 0 to lay.cols - 1
-      if r = 0 or c = 0 or c = lay.cols - 1 or (r = 2 and c <> 3) then
+      if r = 0 or c = 0 or c = lay.cols - 1 or (r = 2 and c <> lay.cols \ 2) then
         bd.typ(c, r) = T_BLOCK
         bd.hp(c, r) = 6
       end if
@@ -60,9 +60,9 @@ sub pb.board(sc)
   next r
   if sc = 1 then
     bd.typ(0, 6) = T_WEDGE : bd.dir(0, 6) = 2 : bd.hp(0, 6) = 0
-    bd.typ(6, 6) = T_WEDGE : bd.dir(6, 6) = 3 : bd.hp(6, 6) = 0
-    bd.typ(6, 5) = T_WEDGE : bd.dir(6, 5) = 1 : bd.hp(6, 5) = 0
-    bd.typ(3, 7) = T_PRISM : bd.hp(3, 7) = 0
+    bd.typ(lay.cols - 1, 6) = T_WEDGE : bd.dir(lay.cols - 1, 6) = 3 : bd.hp(lay.cols - 1, 6) = 0
+    bd.typ(lay.cols - 1, 5) = T_WEDGE : bd.dir(lay.cols - 1, 5) = 1 : bd.hp(lay.cols - 1, 5) = 0
+    bd.typ(lay.cols \ 2, 7) = T_PRISM : bd.hp(lay.cols \ 2, 7) = 0
   end if
   gm.ballsRef = 6
   bd.redrawAll()
@@ -215,6 +215,48 @@ sub pb.perf()
   print #3, " us per ball-tick="; pbF$((f_t1 - f_t0) * 1000 / max(1, bsum), 1)
 end sub
 
+' every block of every row (with its drift offset) must sit inside the well, on
+' fresh levels and after many drift steps
+function pb.outside()
+  local c, r, x0, x1, n
+  n = 0
+  for r = 0 to lay.rows - 1
+    for c = 0 to lay.cols - 1
+      if bd.typ(c, r) <> T_EMPTY then
+        x0 = c * lay.cell + bd.dx(r)
+        x1 = x0 + lay.cell
+        if x0 < 0 or x1 > lay.cols * lay.cell then n = n + 1
+      end if
+    next c
+  next r
+  pb.outside = n
+end function
+
+sub pb.layout()
+  local lv, k, bad, d, mx, mn, r
+  bad = 0
+  mx = 0
+  mn = 0
+  for lv = 1 to 24
+    bd.fillLevel(lv, lv mod 3)
+    for k = 1 to 40
+      if bd.drift >= 0 then bd.dx(bd.drift) = bd.nextDx(bd.drift, bd.dx(bd.drift))
+      bd.dropRows()
+      bd.spawnTopRow(lv, lv mod 3)
+      bad = bad + pb.outside()
+      for r = 0 to lay.rows - 1
+        if bd.dx(r) > mx then mx = bd.dx(r)
+        if bd.dx(r) < mn then mn = bd.dx(r)
+      next r
+    next k
+  next lv
+  print #3, "LAYOUT cols="; lay.cols; " well px="; lay.cols * lay.cell; " frame px="; lay.cols * lay.cell + 2 * lay.th;
+  print #3, " art "; lay.aw; "x"; lay.ah; " frame x "; lay.fx; ".."; lay.fx + lay.cols * lay.cell + 2 * lay.th;
+  print #3, " drift range "; mn; ".."; mx; " blocks outside well="; bad
+  if bad > 0 then print #3, "?LAYOUT BLOCK OVERLAPS WELL BORDER "; bad
+  if lay.fx < 0 or lay.fx + lay.cols * lay.cell + 2 * lay.th > lay.aw then print #3, "?LAYOUT FRAME OUTSIDE ART AREA"
+end sub
+
 sub gm.ballProbe()
   local savedX, savedRes, savedHits, savedScore
   local float f_savedAng
@@ -231,6 +273,7 @@ sub gm.ballProbe()
   savedHits = gm.hits
   savedScore = gm.score
   randomize 7
+  pb.layout()
   pb.volley(62, 6, 0)
   pb.volley(-62, 6, 0)
   pb.volley(28, 6, 0)

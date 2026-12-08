@@ -8,9 +8,9 @@ ART = OUT + 'art640/'
 os.makedirs(ART, exist_ok=True)
 
 # ---------------------------------------------------------------- well layout (art units)
-COLS, ROWS = 7, 15            # 7 x 15 cells of 20; row 14 = launch row (wall entering it = game over)
+COLS, ROWS = 9, 15            # 9 x 15 cells of 20; row 14 = launch row (wall entering it = game over)
 TH = 9
-FW, FH = COLS * CELL + 2 * TH, ROWS * CELL + 2 * TH        # 158 x 318
+FW, FH = COLS * CELL + 2 * TH, ROWS * CELL + 2 * TH        # 198 x 318
 FX, FY = (W - FW) // 2, (H - FH) // 2                      # 241, 21
 WX, WY = FX + TH, FY + TH                                  # 250, 30
 FLOOR = WY + ROWS * CELL - 1                               # 329

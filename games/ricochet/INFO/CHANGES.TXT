@@ -1,0 +1,3 @@
+1.0.5
+- Wider well: 9 columns instead of 7.
+- Fixed a drifting row pushing its last block over the well border.

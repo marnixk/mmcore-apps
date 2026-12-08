@@ -1,6 +1,7 @@
-' well.inc - 7x15 grid, level fill, drawing on PG_WELL.
+' well.inc - 9x15 grid, level fill, drawing on PG_WELL.
 
-dim bd.typ(6, 14), bd.hp(6, 14), bd.dir(6, 14), bd.hits(6, 14), bd.dx(14)
+dim bd.typ(LAY_COLS - 1, 14), bd.hp(LAY_COLS - 1, 14), bd.dir(LAY_COLS - 1, 14), bd.hits(LAY_COLS - 1, 14), bd.dx(14)
+const DRIFT_MAX = 5
 dim bd.dirty = TRUE, bd.lvl = 1, bd.drift = -1
 
 function bd.inWell(c, r)
@@ -52,6 +53,36 @@ function bd.tier(hp, balls)
   if bd.tier > 5 then bd.tier = 5
 end function
 
+' Next horizontal offset of a drifting row. The row only moves within the free
+' space left and right of its blocks (never more than DRIFT_MAX pixels), so no
+' block ever overlaps the well border. cur below the allowed range restarts at the left limit.
+function bd.nextDx(r, cur)
+  local c, c0, c1, lo, hi, nd
+  c0 = lay.cols
+  c1 = -1
+  for c = 0 to lay.cols - 1
+    if bd.typ(c, r) <> T_EMPTY then
+      if c < c0 then c0 = c
+      c1 = c
+    end if
+  next c
+  if c1 < 0 then
+    bd.nextDx = 0
+    exit function
+  end if
+  lo = -(c0 * lay.cell)
+  hi = (lay.cols - 1 - c1) * lay.cell
+  if lo < -DRIFT_MAX - 1 then lo = -DRIFT_MAX - 1
+  if hi > DRIFT_MAX then hi = DRIFT_MAX
+  if cur < lo or cur > hi then
+    nd = lo
+  else
+    nd = cur + 5
+  end if
+  if nd > hi then nd = lo
+  bd.nextDx = nd
+end function
+
 function bd.maxHp(level)
   bd.maxHp = 4 + (level - 1) + (level - 1) \ 3
 end function
@@ -88,7 +119,7 @@ sub bd.fillLevel(level, diff)
   for r = 0 to rows - 1
     for c = 0 to lay.cols - 1
       if pat = 0 then
-        if r = 0 or c = 0 or c = lay.cols - 1 or (r = 2 and c <> 3) then bd.putBlock(c, r, level, diff)
+        if r = 0 or c = 0 or c = lay.cols - 1 or (r = 2 and c <> lay.cols \ 2) then bd.putBlock(c, r, level, diff)
       elseif pat = 1 then
         if (c + r) mod 2 = 0 then bd.putBlock(c, r, level, diff)
       elseif pat = 2 then
@@ -100,7 +131,7 @@ sub bd.fillLevel(level, diff)
   next r
   if rows > 2 then
     bd.drift = 2
-    bd.dx(2) = 4
+    bd.dx(2) = bd.nextDx(2, -5)
   end if
   for r = 0 to rows - 1
     c = int(rnd * lay.cols)

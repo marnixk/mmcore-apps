@@ -1,6 +1,6 @@
 RICOCHET
 ========
-Aim from the floor of a 7-wide observatory well and fire the swarm.
+Aim from the floor of a 9-wide observatory well and fire the swarm.
 The balls leave one after another along the dotted aim, which shows
 exactly where they will bounce. The first ball to come back sets where
 the next volley starts.

@@ -1,6 +1,6 @@
 RICOCHET (mmcore edition) - asset list
 =========================================================
-Neon breakout ricochet: 7x15 well, HP blocks, wedges, prism splitter,
+Neon breakout ricochet: 9x15 well, HP blocks, wedges, prism splitter,
 extra-ball pickups, swarm launcher. Silent by design.
 
 Art canvas per resolution (see includes/layouts.inc). gfx/ PNGs; black = transparent.

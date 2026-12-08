@@ -272,7 +272,7 @@ sub gm.endVolley()
     if lay.lx > lay.wx + lay.cols * lay.cell - 6 then lay.lx = lay.wx + lay.cols * lay.cell - 6
   end if
   gm.landSet = FALSE
-  if bd.drift >= 0 then bd.dx(bd.drift) = (bd.dx(bd.drift) + 5) mod 12
+  if bd.drift >= 0 then bd.dx(bd.drift) = bd.nextDx(bd.drift, bd.dx(bd.drift))
   bd.dropRows()
   bd.spawnTopRow(gm.level, gm.diff)
   gm.level = gm.level + 1
