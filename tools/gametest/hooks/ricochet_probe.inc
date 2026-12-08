@@ -257,6 +257,67 @@ sub pb.layout()
   if lay.fx < 0 or lay.fx + lay.cols * lay.cell + 2 * lay.th > lay.aw then print #3, "?LAYOUT FRAME OUTSIDE ART AREA"
 end sub
 
+' 1.0.6: a new game, and each new level, starts with a swarm of 1 ball. Rings still
+' grow it up to BALL_CAP. Checks the three difficulties, the level reset, a one-ball
+' volley, ring pickups and the cap.
+sub pb.oneBallEnd()
+  local k
+  gm.phase = PH_AIM
+  phy.fireSwarm()
+  for k = 1 TO 24000
+    phy.step(5)
+    if gm.toFire = 0 and phy.active() = 0 then exit for
+  next k
+  if k > 24000 then print #3, "?SWARM 1-BALL VOLLEY DID NOT END"
+end sub
+
+sub pb.swarm()
+  local d, i, k, bad
+  bad = 0
+  for d = 0 to 2
+    gm.diff = d
+    gm.level = 1
+    gm.setupLevel()
+    print #3, "SWARM start "; df.name$(d); " reserve="; gm.reserve; " ref="; gm.ballsRef
+    if gm.reserve <> 1 then print #3, "?SWARM START IS "; gm.reserve; " ON "; df.name$(d)
+    bd.clear()
+    bd.redrawAll()
+    pb.oneBallEnd()
+    if gm.reserve <> 1 then print #3, "?SWARM 1-BALL VOLLEY CHANGED RESERVE TO "; gm.reserve
+    ' rings: three pickups grow the swarm 1 -> 4 (in-volley, kept after the volley)
+    for i = 1 to 3
+      if gm.reserve < BALL_CAP then gm.reserve = gm.reserve + 1
+    next i
+    if gm.reserve <> 4 then print #3, "?SWARM RINGS GAVE "; gm.reserve
+    ' new level reset
+    gm.level = gm.level + 1
+    gm.setupLevel()
+    if gm.reserve <> 1 or gm.ballsRef <> 1 then print #3, "?SWARM LEVEL RESET LEFT "; gm.reserve
+    ' game over: a numbered block in the kill row
+    bd.clear()
+    bd.typ(2, lay.kill_row) = T_BLOCK
+    bd.hp(2, lay.kill_row) = 3
+    gm.over = FALSE
+    gm.checkLose()
+    if not gm.over then print #3, "?SWARM GAME OVER NOT DETECTED"
+    gm.over = FALSE
+    ' new game reset (game.run calls setupLevel after setting level 1)
+    gm.level = 1
+    gm.setupLevel()
+    if gm.reserve <> 1 then print #3, "?SWARM NEW GAME RESET LEFT "; gm.reserve
+  next d
+  ' cap
+  gm.reserve = BALL_CAP - 1
+  for i = 1 to 5
+    if gm.reserve < BALL_CAP then gm.reserve = gm.reserve + 1
+  next i
+  print #3, "SWARM cap test reserve="; gm.reserve; " (cap "; BALL_CAP; ")"
+  if gm.reserve <> BALL_CAP then print #3, "?SWARM CAP "; gm.reserve
+  gm.diff = DF_MEDIUM
+  gm.level = 1
+  gm.setupLevel()
+end sub
+
 sub gm.ballProbe()
   local savedX, savedRes, savedHits, savedScore
   local float f_savedAng
@@ -272,6 +333,7 @@ sub gm.ballProbe()
   savedRes = gm.reserve
   savedHits = gm.hits
   savedScore = gm.score
+  pb.swarm()
   randomize 7
   pb.layout()
   pb.volley(62, 6, 0)

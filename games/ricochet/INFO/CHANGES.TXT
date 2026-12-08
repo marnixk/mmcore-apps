@@ -1,3 +1,6 @@
+1.0.6
+- A new game (and each new level) starts with a swarm of 1 ball. Rings still grow it, up to 50.
+
 1.0.5
 - Wider well: 9 columns instead of 7.
 - Fixed a drifting row pushing its last block over the well border.
