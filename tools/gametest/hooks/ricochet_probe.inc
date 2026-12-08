@@ -280,7 +280,10 @@ sub pb.swarm()
     gm.setupLevel()
     print #3, "SWARM start "; df.name$(d); " reserve="; gm.reserve; " ref="; gm.ballsRef
     if gm.reserve <> 1 then print #3, "?SWARM START IS "; gm.reserve; " ON "; df.name$(d)
+    bd.clear()
+    bd.redrawAll()
     pb.oneBallEnd()
+    if gm.reserve <> 1 then print #3, "?SWARM 1-BALL VOLLEY CHANGED RESERVE TO "; gm.reserve
     ' rings: three pickups grow the swarm 1 -> 4 (in-volley, kept after the volley)
     for i = 1 to 3
       if gm.reserve < BALL_CAP then gm.reserve = gm.reserve + 1
