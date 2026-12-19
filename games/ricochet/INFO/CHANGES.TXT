@@ -1,3 +1,8 @@
+1.0.7
+- Fixed high-score table alignment (rank, name, level, score, and full-width highlight bar).
+- Fixed high-score screen top clipping so the HIGH SCORES title, panel borders, and bottom button fit inside every resolution.
+- Rebalanced early game for longer runs: start with 4 / 3 / 2 balls (Easy / Medium / Hard), sparser opening waves, softer early block HP, and more early +1 ball rings.
+
 1.0.6
 - A new game (and each new level) starts with a swarm of 1 ball. Rings still grow it, up to 50.
 

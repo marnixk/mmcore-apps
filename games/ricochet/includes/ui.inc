@@ -11,9 +11,9 @@ sub ui.spr(sx, sy, w, h, x, y)
 end sub
 
 sub ui.bar(x, y, w)
-  af x, y, w, 17, C_N3
+  af x, y, w, 16, C_N3
   af x, y, w, 1, C_N4
-  af x, y, 2, 17, C_C2
+  af x, y, 2, 16, C_C2
 end sub
 
 sub ui.pill(x, y, i, sel)

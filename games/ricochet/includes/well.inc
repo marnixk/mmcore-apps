@@ -98,34 +98,36 @@ function bd.rollHp(level, diff)
 end function
 
 sub bd.putBlock(c, r, level, diff)
-  local h
+  local h, jit
   if c < 0 or c >= lay.cols or r < 0 or r >= lay.kill_row then exit sub
-  h = bd.rollHp(level, diff) + (c * 2 + r) mod 4
+  jit = (c * 2 + r) mod 4
+  if level <= 2 then jit = (c + r) mod 2
+  h = bd.rollHp(level, diff) + jit
   if h > 28 then h = 28
   bd.typ(c, r) = T_BLOCK
   bd.hp(c, r) = h
 end sub
 
 sub bd.fillLevel(level, diff)
-  local c, r, pat, rows, roll
+  local c, r, pat, rows, roll, hasPlus
   bd.lvl = level
   bd.clear()
   for r = 0 to lay.rows - 1
     bd.dx(r) = 0
   next r
   pat = (level - 1) mod 4
-  rows = min(lay.kill_row - 1, 4 + level \ 3)
+  rows = min(lay.kill_row - 1, 3 + level \ 3)
   bd.drift = -1
   for r = 0 to rows - 1
     for c = 0 to lay.cols - 1
       if pat = 0 then
-        if r = 0 or c = 0 or c = lay.cols - 1 or (r = 2 and c <> lay.cols \ 2) then bd.putBlock(c, r, level, diff)
+        if (r = 0 and c <> 2 and c <> lay.cols - 3) or c = 0 or c = lay.cols - 1 or (r = 2 and c <> lay.cols \ 2) then bd.putBlock(c, r, level, diff)
       elseif pat = 1 then
         if (c + r) mod 2 = 0 then bd.putBlock(c, r, level, diff)
       elseif pat = 2 then
         if c mod 2 = 0 and r <> 1 then bd.putBlock(c, r, level, diff)
       else
-        if int(rnd * 100) < 58 then bd.putBlock(c, r, level, diff)
+        if int(rnd * 100) < 52 then bd.putBlock(c, r, level, diff)
       end if
     next c
   next r
@@ -133,6 +135,7 @@ sub bd.fillLevel(level, diff)
     bd.drift = 2
     bd.dx(2) = bd.nextDx(2, -5)
   end if
+  hasPlus = FALSE
   for r = 0 to rows - 1
     c = int(rnd * lay.cols)
     roll = int(rnd * 100)
@@ -143,27 +146,42 @@ sub bd.fillLevel(level, diff)
     elseif roll < 28 then
       bd.typ(c, r) = T_PRISM
       bd.hp(c, r) = 0
-    elseif roll < 36 then
+    elseif roll < 44 then
       bd.typ(c, r) = T_PLUS
       bd.hp(c, r) = 0
+      hasPlus = TRUE
     end if
   next r
+  if not hasPlus then
+    c = lay.cols \ 2
+    r = rows - 1
+    bd.typ(c, r) = T_PLUS
+    bd.hp(c, r) = 0
+  end if
   bd.dirty = TRUE
 end sub
 
 sub bd.spawnTopRow(level, diff)
-  local c, roll
+  local c, roll, blkPct, plusPct
+  blkPct = min(48, 28 + (level - 1) * 4)
+  if level <= 5 then
+    plusPct = 8
+  elseif level <= 10 then
+    plusPct = 5
+  else
+    plusPct = 3
+  end if
   for c = 0 to lay.cols - 1
     roll = int(rnd * 100)
-    if roll < 48 then
+    if roll < blkPct then
       bd.typ(c, 0) = T_BLOCK
       bd.hp(c, 0) = bd.rollHp(level, diff)
-    elseif roll < 54 then
+    elseif roll < blkPct + 6 then
       bd.typ(c, 0) = T_WEDGE
       bd.dir(c, 0) = int(rnd * 4)
-    elseif roll < 57 then
+    elseif roll < blkPct + 9 then
       bd.typ(c, 0) = T_PRISM
-    elseif roll < 60 then
+    elseif roll < blkPct + 9 + plusPct then
       bd.typ(c, 0) = T_PLUS
     else
       bd.typ(c, 0) = T_EMPTY

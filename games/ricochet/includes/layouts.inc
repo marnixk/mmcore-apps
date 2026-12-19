@@ -21,7 +21,7 @@ sub lay.set(i)
       lay.lx = 341 : lay.ly = 341
       lay.mx = 435 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
       lay.px = 435 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 31 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
+      lay.sx = 31 : lay.sy = 66 : lay.sw = 620 : lay.sh = 248 : lay.sstep = 19
     case 1
       lay.mode = 20 : lay.W = 683 : lay.H = 384 : lay.sc = 1 : lay.res$ = "683x384"
       lay.aw = 683 : lay.ah = 384
@@ -30,7 +30,7 @@ sub lay.set(i)
       lay.lx = 341 : lay.ly = 341
       lay.mx = 435 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
       lay.px = 435 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 31 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
+      lay.sx = 31 : lay.sy = 66 : lay.sw = 620 : lay.sh = 248 : lay.sstep = 19
     case 2
       lay.mode = 16 : lay.W = 1920 : lay.H = 1080 : lay.sc = 3 : lay.res$ = "1920x1080"
       lay.aw = 640 : lay.ah = 360
@@ -39,7 +39,7 @@ sub lay.set(i)
       lay.lx = 320 : lay.ly = 329
       lay.mx = 372 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
       lay.px = 372 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 10 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
+      lay.sx = 10 : lay.sy = 54 : lay.sw = 620 : lay.sh = 248 : lay.sstep = 19
     case 3
       lay.mode = 11 : lay.W = 1280 : lay.H = 720 : lay.sc = 2 : lay.res$ = "1280x720"
       lay.aw = 640 : lay.ah = 360
@@ -48,7 +48,7 @@ sub lay.set(i)
       lay.lx = 320 : lay.ly = 329
       lay.mx = 372 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
       lay.px = 372 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 10 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
+      lay.sx = 10 : lay.sy = 54 : lay.sw = 620 : lay.sh = 248 : lay.sstep = 19
     case 4
       lay.mode = 1 : lay.W = 800 : lay.H = 600 : lay.sc = 1 : lay.res$ = "800x600"
       lay.aw = 800 : lay.ah = 600
@@ -57,7 +57,7 @@ sub lay.set(i)
       lay.lx = 400 : lay.ly = 449
       lay.mx = 511 : lay.my = 104 : lay.mw = 236 : lay.mh = 146
       lay.px = 511 : lay.py = 258 : lay.pw = 236 : lay.ph = 40
-      lay.sx = 90 : lay.sy = 36 : lay.sw = 620 : lay.sh = 280 : lay.sstep = 18
+      lay.sx = 90 : lay.sy = 174 : lay.sw = 620 : lay.sh = 248 : lay.sstep = 19
   end select
 end sub
 

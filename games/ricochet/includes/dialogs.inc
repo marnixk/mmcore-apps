@@ -140,7 +140,7 @@ sub dlg.gameOver()
 end sub
 
 sub dlg.scores(hlLv, hlRank)
-  local x, y, w, hy, ry, i, l, st, rs, colx(2), pw, gap, x0
+  local hy, ry, i, l, st, rs, colx(2), pw, gap, x0, rxRank, xName, rxLvl, rxScore
   scr.useScores()
   page copy PG_P7 to PG_BACK
   page write PG_BACK
@@ -152,22 +152,30 @@ sub dlg.scores(hlLv, hlRank)
   colx(1) = x0 + pw + gap
   colx(2) = x0 + 2 * (pw + gap)
   for l = 0 to 2
-    hy = lay.sy + 12
+    rxRank = colx(l) + 26
+    xName = colx(l) + 32
+    rxLvl = colx(l) + pw - 78
+    rxScore = colx(l) + pw - 10
+    hy = lay.sy + 30
+    txtR "#", rxRank, hy, F_DIM
+    txt "NAME", xName, hy, F_DIM
+    txtR "LV", rxLvl, hy, F_DIM
+    txtR "SCORE", rxScore, hy, F_DIM
     for i = 0 to 9
-      ry = hy + 18 + i * lay.sstep
-      if l = hlLv and i = hlRank then ui.bar(colx(l) + 4, ry - 5, 116)
+      ry = lay.sy + 48 + i * lay.sstep
+      if l = hlLv and i = hlRank then ui.bar(colx(l) + 6, ry - 4, pw - 12)
       st = F_WHITE
       if i = 0 then st = F_GOLD
       if l = hlLv and i = hlRank then st = F_HOT
       rs = F_GREY
       if i = 0 or (l = hlLv and i = hlRank) then rs = st
-      txtR str$(i + 1), colx(l) + 18, ry, rs
+      txtR str$(i + 1), rxRank, ry, rs
       if hs.score(l, i) > 0 then
-        txt hs.name$(l, i), colx(l) + 28, ry, st
-        txtR str$(hs.level(l, i)), colx(l) + 88, ry, rs
-        txtR str$(hs.score(l, i)), colx(l) + 112, ry, st
+        txt left$(hs.name$(l, i), HS_MAXNAME), xName, ry, st
+        txtR str$(hs.level(l, i)), rxLvl, ry, rs
+        txtR str$(hs.score(l, i)), rxScore, ry, st
       else
-        txt "---", colx(l) + 28, ry, F_DIM
+        txt "---", xName, ry, F_DIM
       end if
     next i
   next l
