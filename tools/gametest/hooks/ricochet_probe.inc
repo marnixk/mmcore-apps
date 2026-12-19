@@ -271,28 +271,54 @@ sub pb.oneBallEnd()
   if k > 24000 then print #3, "?SWARM 1-BALL VOLLEY DID NOT END"
 end sub
 
+sub pb.scores()
+  local pw, gap, x0, l, cx, rxRank, xName, rxLvl, rxScore, ryLast
+  pw = 204
+  if lay.aw < 640 then pw = (lay.aw - 24) \ 3
+  gap = 6
+  x0 = (lay.aw - (3 * pw + 2 * gap)) \ 2
+  print #3, "SCORES lay="; lay.res$; " sy="; lay.sy; " sh="; lay.sh; " sstep="; lay.sstep; " pw="; pw; " x0="; x0
+  if lay.sy < 28 then print #3, "?SCORES TOP CLIPPED sy="; lay.sy
+  if lay.sy + lay.sh + 32 > lay.ah then print #3, "?SCORES BOTTOM CLIPPED bottom="; lay.sy + lay.sh + 32; " ah="; lay.ah
+  if x0 < 0 or x0 + 3 * pw + 2 * gap > lay.aw then print #3, "?SCORES X CLIPPED x0="; x0
+  ryLast = lay.sy + 48 + 9 * lay.sstep + 12
+  if ryLast > lay.sy + lay.sh - 6 then print #3, "?SCORES ROW 10 OVERFLOWS PANEL ry="; ryLast
+  for l = 0 to 2
+    cx = x0 + l * (pw + gap)
+    rxRank = cx + 26
+    xName = cx + 32
+    rxLvl = cx + pw - 78
+    rxScore = cx + pw - 10
+    if rxRank - 16 < cx + 6 then print #3, "?SCORES RANK 10 HITS BORDER"
+    if xName + HS_MAXNAME * 8 >= rxLvl - 16 then print #3, "?SCORES NAME COLLIDES WITH LEVEL"
+    if rxLvl >= rxScore - 56 then print #3, "?SCORES LEVEL COLLIDES WITH SCORE"
+    if rxScore > cx + pw - 6 then print #3, "?SCORES SCORE HITS RIGHT BORDER"
+  next l
+end sub
+
 sub pb.swarm()
-  local d, i, k, bad
+  local d, i, k, bad, exp0
   bad = 0
   for d = 0 to 2
+    exp0 = df.balls0(d)
     gm.diff = d
     gm.level = 1
     gm.setupLevel()
-    print #3, "SWARM start "; df.name$(d); " reserve="; gm.reserve; " ref="; gm.ballsRef
-    if gm.reserve <> 1 then print #3, "?SWARM START IS "; gm.reserve; " ON "; df.name$(d)
+    print #3, "SWARM start "; df.name$(d); " reserve="; gm.reserve; " ref="; gm.ballsRef; " exp="; exp0
+    if gm.reserve <> exp0 then print #3, "?SWARM START IS "; gm.reserve; " ON "; df.name$(d)
     bd.clear()
     bd.redrawAll()
     pb.oneBallEnd()
-    if gm.reserve <> 1 then print #3, "?SWARM 1-BALL VOLLEY CHANGED RESERVE TO "; gm.reserve
-    ' rings: three pickups grow the swarm 1 -> 4 (in-volley, kept after the volley)
+    if gm.reserve <> exp0 then print #3, "?SWARM VOLLEY CHANGED RESERVE TO "; gm.reserve
+    ' rings: three pickups grow the swarm exp0 -> exp0 + 3 (in-volley, kept after the volley)
     for i = 1 to 3
       if gm.reserve < BALL_CAP then gm.reserve = gm.reserve + 1
     next i
-    if gm.reserve <> 4 then print #3, "?SWARM RINGS GAVE "; gm.reserve
+    if gm.reserve <> exp0 + 3 then print #3, "?SWARM RINGS GAVE "; gm.reserve
     ' new level reset
     gm.level = gm.level + 1
     gm.setupLevel()
-    if gm.reserve <> 1 or gm.ballsRef <> 1 then print #3, "?SWARM LEVEL RESET LEFT "; gm.reserve
+    if gm.reserve <> exp0 or gm.ballsRef <> exp0 then print #3, "?SWARM LEVEL RESET LEFT "; gm.reserve
     ' game over: a numbered block in the kill row
     bd.clear()
     bd.typ(2, lay.kill_row) = T_BLOCK
@@ -304,7 +330,7 @@ sub pb.swarm()
     ' new game reset (game.run calls setupLevel after setting level 1)
     gm.level = 1
     gm.setupLevel()
-    if gm.reserve <> 1 then print #3, "?SWARM NEW GAME RESET LEFT "; gm.reserve
+    if gm.reserve <> exp0 then print #3, "?SWARM NEW GAME RESET LEFT "; gm.reserve
   next d
   ' cap
   gm.reserve = BALL_CAP - 1
@@ -333,6 +359,7 @@ sub gm.ballProbe()
   savedRes = gm.reserve
   savedHits = gm.hits
   savedScore = gm.score
+  pb.scores()
   pb.swarm()
   randomize 7
   pb.layout()

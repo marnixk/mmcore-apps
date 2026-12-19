@@ -66,12 +66,16 @@ def layout_geom(aw, ah):
     lx = wx + (COLS * CELL) // 2
     ly = floor_y
     sx = max(8, (aw - 620) // 2)
-    sy = 36
-    sstep = 18 if ah >= 340 else 16
+    sh = 248
+    sstep = 19 if ah >= 340 else 16
+    # Center the full high-score block: title (16) + gap (12) + panel (sh) + gap (12) + plaque (20)
+    block_h = 16 + 12 + sh + 12 + 20
+    top_y = max(8, (ah - block_h) // 2)
+    sy = top_y + 28
     return dict(
         fx=fx, fy=fy, wx=wx, wy=wy, floor_y=floor_y, lx=lx, ly=ly,
         mx=mx, my=my, mw=mw, mh=mh, px=px, py=py, pw=pw, ph=ph,
-        sx=sx, sy=sy, sw=min(620, aw - 16), sh=min(280, ah - sy - 24), sstep=sstep,
+        sx=sx, sy=sy, sw=min(620, aw - 16), sh=sh, sstep=sstep,
     )
 
 
@@ -151,18 +155,20 @@ def scores_backdrop(aw, ah, geom):
     rm.night(cv, horizon=min(300, ah - 60))
     pylon(cv, max(20, geom['fx'] - 80), ah - 20, 20, 14, 9, 40, 'vio')
     pylon(cv, min(aw - 44, geom['fx'] + geom['mw'] + 40), ah - 16, 24, 30, 9, 120, 'mag')
-    rm.dim_all(cv)
-    text_c(cv, aw // 2, 14, 'HIGH SCORES', P['g4'], shadow=P['c1'], scale=2 if aw >= 640 else 1)
+    rm.dim_all(cv, 0, 0, aw - 1, ah - 1)
+    py, ph = geom['sy'], geom['sh']
+    title_y = max(6, py - 28)
+    text_c(cv, aw // 2, title_y, 'HIGH SCORES', P['g4'], shadow=P['c1'], scale=2 if aw >= 640 else 1)
     pw, gap = 204 if aw >= 640 else (aw - 24) // 3, 6
     x0 = (aw - (3 * pw + 2 * gap)) // 2
-    py, ph = geom['sy'] - 40, geom['sh'] + 20
     for c, d in enumerate(['EASY', 'MEDIUM', 'HARD']):
         x = x0 + c * (pw + gap)
         panel(cv, x, py, pw, ph)
         col = {'EASY': 'e3', 'MEDIUM': 'g4', 'HARD': 'r5'}[d]
         ribbon(cv, x + (pw - 110) // 2, py + 10, 110, d, tcol=col)
-    plaque_y = py + ph + 8
-    if plaque_y + 20 < ah:
+        divider(cv, x + 10, x + pw - 11, py + 41)
+    plaque_y = py + ph + 12
+    if plaque_y + 20 <= ah - 4:
         plaque(cv, aw // 2 - 90, plaque_y, 180, 20)
         text_c(cv, aw // 2, plaque_y + 6, 'ESC - BACK TO MENU', P['g4'], shadow=P['ink'])
     return cv

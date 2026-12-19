@@ -15,10 +15,11 @@ When the volley ends the wall drops one row and a new row appears on top.
 A numbered block that enters the bottom row ends the game. A wedge, prism
 or pickup that reaches that row pops and does not.
 
-Every difficulty starts with a swarm of 1 ball; ring pickups add more.
-Easy has slower balls and a softer wall. Medium is the
-baseline: HP grows with your swarm. Hard has faster balls
-and a hotter wall. Each difficulty keeps its own top 10 on C:/.ricochet.
+Easy starts with 4 balls, slower shots and a softer wall. Medium starts
+with 3 balls as the baseline: HP grows with your swarm. Hard starts with
+2 balls, faster shots and a hotter wall. Early waves start sparser with
+more ring pickups so you can build a swarm for long runs. Each difficulty
+keeps its own top 10 on C:/.ricochet.
 There is no sound.
 
 Left and right aim. Up and down fine-aim. Space or Enter fires.
