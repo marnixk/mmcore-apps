@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-19T07:44:36Z",
+  "generated": "2026-12-20T20:58:57Z",
   "categories": [
     "GAMES",
     "DEMOS",
@@ -150,6 +150,29 @@
         "info/salsaslide/shot4.png"
       ],
       "about": "info/salsaslide/about.txt"
+    },
+    {
+      "id": "santasleigh",
+      "file": "santasleigh.app",
+      "title": "Santa's Sleigh",
+      "author": "Marnix Kok",
+      "category": "GAMES",
+      "version": "1.0.0",
+      "summary": "Fly Santa's sleigh over snowy alpine rooftops and drop gifts down chimneys",
+      "minver": "0.313.0",
+      "size": 650261,
+      "sha256": "6ce67f5bf66e4bda8fc7faa9124a3743c5dd563ff2c500a73b42286fa48f3998",
+      "updated": "2026-12-20T20:58:57Z",
+      "icon": "info/santasleigh/icon.png",
+      "thumb": "info/santasleigh/thumb.png",
+      "hero": "info/santasleigh/hero.png",
+      "shots": [
+        "info/santasleigh/shot1.png",
+        "info/santasleigh/shot2.png",
+        "info/santasleigh/shot3.png",
+        "info/santasleigh/shot4.png"
+      ],
+      "about": "info/santasleigh/about.txt"
     },
     {
       "id": "snake",
