@@ -1,0 +1,5 @@
+1.0.0
+- Initial release in the Alpine Twilight 16-bit pixel-art style.
+- Side-scrolling snowy village with lit, golden, and smoking chimneys, rooftop windsocks, tall pines, church steeples, and milk-and-cookies pickups.
+- Easy, Medium, and Hard difficulties with separate top-10 high-score boards on C:/.santasleigh.
+- Full-screen multi-resolution layouts across all mmcore display modes.

@@ -1,0 +1,22 @@
+SANTA'S SLEIGH
+==============
+Fly Santa's sleigh across a scrolling Alpine Twilight village on Christmas Eve
+and drop ribboned presents down glowing chimneys before sunrise.
+
+Lit chimneys need a gift; golden chimneys award bonus points. Clean deliveries
+build a streak multiplier, while missed gifts land in the snow and reset your
+streak. Read the snowfall drift and rooftop windsocks to lead your shots as
+the breeze shifts between towns and gusts on Medium and Hard.
+
+Watch out for tall snow-covered pines, church steeples, and rising soot puffs
+from smoking chimneys - each hit costs a sleigh bell. Catch floating milk and
+cookies to restore a lost bell.
+
+Easy starts with 4 sleigh bells, gentle speed, light steady wind, and wider
+chimneys. Medium starts with 3 bells and shifting gusts. Hard starts with 2
+bells, brisk speed, strong crosswinds, and tighter chimneys. High scores are
+saved to C:/.santasleigh across all three difficulties.
+Silent by default so it plays nicely with JUKE.
+
+Up and Down adjust altitude. Left and Right ease back or push forward.
+Space or Enter drops a gift. Esc or P pauses (Q quits from Pause).
